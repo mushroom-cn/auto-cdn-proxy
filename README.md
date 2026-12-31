@@ -24,7 +24,7 @@ api/
     index.ts              # 统一导出官方 SDK 全部类型与实例
 src/
   test-api-keys.ts        # 本地密钥有效性验证脚本（JSON 日志，级别跟随 LOG_LEVEL）
-.env.example              # 本地环境变量模板（已被 .gitignore 排除，需手动维护）
+.env.example              # 环境变量模板（入库跟踪，复制为 .env.local 后填入真实密钥）
 km.md                     # 64clouds / KiwiVM REST API 原始文档
 tsconfig.json             # TS 严格模式配置（esnext + bundler 模块解析）
 ```
@@ -80,7 +80,7 @@ cp .env.example .env.local
 | `LOG_DIR` | 日志输出目录，默认 `logs`（相对当前工作目录，已由 `.gitignore` 忽略） |
 | `LOG_FILE_NAME` | 日志基础文件名，默认 `api` |
 
-加载优先级：`进程已有环境变量 > .env.local > .env`，由 `api/env.ts` 在模块加载时通过 `dotenv.config` 自动执行，也可通过 `loadLocalEnv({ cwd, files, override })` 手动重新加载。缺失必填密钥时 `requireEnv` 会抛出明确提示。`.env` / `.env.*` / `.env.example` 均已在 `.gitignore` 中忽略，均不入库，后续由本地手动维护。
+加载优先级：`进程已有环境变量 > .env.local > .env`，由 `api/env.ts` 在模块加载时通过 `dotenv.config` 自动执行，也可通过 `loadLocalEnv({ cwd, files, override })` 手动重新加载。缺失必填密钥时 `requireEnv` 会抛出明确提示。`.env` / `.env.*`（含 `.env.local`、`.env.production` 等本地实际配置）均在 `.gitignore` 中忽略、不入库；仅 `.env.example` 模板通过 `!.env.example` 例外规则自动跟踪并提交。
 
 ## NameSilo Domain API
 
