@@ -9,6 +9,7 @@
 
 import axios, { type AxiosInstance } from 'axios';
 import { ApiEnvKey, requireEnv } from '../env';
+import { attachAxiosLogging, logInfo } from '../logger';
 import {
   NameSiloApiVersion,
   NameSiloOperationPaths,
@@ -782,6 +783,14 @@ export class NamesiloClient implements NamesiloApi {
       baseURL: this.baseUrl,
       paramsSerializer: { serialize: serializeNameSiloParams },
     });
+    // 请求与响应详情以 debug 级别记录 JSON 日志；密钥字段自动脱敏
+    attachAxiosLogging(this.http, 'namesilo');
+    logInfo('client.initialized', {
+      provider: 'namesilo',
+      baseUrl: this.baseUrl,
+      version: this.version,
+      type: this.type,
+    });
   }
 
   /** 构造查询参数：公共参数 + 业务参数；数组值按同名重复参数输出。 */
@@ -812,6 +821,11 @@ export class NamesiloClient implements NamesiloApi {
         responseType: xmlResponse ? 'text' : 'json',
         ...(init?.contentType !== undefined ? { headers: { 'Content-Type': init.contentType } } : {}),
         ...(init?.body !== undefined ? { data: init.body } : {}),
+      });
+      logInfo('api.request_completed', {
+        provider: 'namesilo',
+        operation,
+        status: response.status,
       });
       if (xmlResponse) {
         // type=xml 时返回原始 XML 字符串；结构与 JSON 一一对应（<request>/<reply>）

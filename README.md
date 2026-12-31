@@ -7,6 +7,7 @@
 ```text
 api/
   env.ts                  # dotenv 环境变量加载器（ApiEnvKey / loadLocalEnv / getEnv / requireEnv）
+  logger.ts               # pino JSON 日志与 axios 请求/响应拦截器（按日期滚动、密钥脱敏）
   namesilo/
     interface.ts          # NameSilo 全部入参、出参、枚举、默认值类型声明
     api.ts                # NamesiloApi 契约与 NamesiloClient（axios）实现
@@ -34,6 +35,8 @@ pnpm install
 | --- | --- | --- |
 | `axios` | `^1.23.0` | 所有 API 的基础 HTTP 请求框架 |
 | `dotenv` | `^18.0.10` | 加载本地 `.env.local` / `.env` 环境变量 |
+| `pino` | `^10.4.0` | JSON 结构化日志 |
+| `pino-roll` | `^4.0.0` | 按日期滚动日志文件（pino transport） |
 | `cloudflare` | `^7.5.0` | Cloudflare TypeScript API 客户端（已安装，预留） |
 | `typescript` | `^7.1.2` | 类型检查（devDependency） |
 | `@types/node` | `^26.6.12` | Node 类型声明（devDependency） |
@@ -52,6 +55,9 @@ cp .env.example .env.local
 | `SIXTYFOURCLOUDS_API_KEY` | 64clouds / KiwiVM API Key（账单后台 CSV 导出） |
 | `SIXTYFOURCLOUDS_VEID` | 64clouds VPS 实例 ID（VEID） |
 | `CLOUDFLARE_API_TOKEN` | Cloudflare API Token（可选） |
+| `LOG_LEVEL` | 日志级别，默认 `debug`（使 axios 请求/响应详情可见），可设为 `info` 关闭 debug |
+| `LOG_DIR` | 日志输出目录，默认 `logs`（相对当前工作目录，已由 `.gitignore` 忽略） |
+| `LOG_FILE_NAME` | 日志基础文件名，默认 `api` |
 
 加载优先级：`进程已有环境变量 > .env.local > .env`，由 `api/env.ts` 在模块加载时通过 `dotenv.config` 自动执行，也可通过 `loadLocalEnv({ cwd, files, override })` 手动重新加载。缺失必填密钥时 `requireEnv` 会抛出明确提示。`.env` / `.env.*` 已在 `.gitignore` 中忽略，仅 `.env.example` 入库。
 
@@ -93,6 +99,16 @@ console.log(info.hostname, info.plan, info.ip_addresses);
 
 await kiwivm.snapshotCreate({ description: 'Automatic_Snapshot' });
 ```
+
+## JSON 日志（pino）
+
+`api/logger.ts` 基于 pino + pino-roll 输出每行一条 JSON 日志到本地目录，按日期自动滚动，文件名形如 `logs/api.2026-12-31.1.log`：
+
+- **debug（level 20）**：axios 请求与响应详情（method、url、params、data、status、响应体），通过 `attachAxiosLogging` 拦截器挂载到两个客户端；
+- **info（level 30）**：客户端初始化、接口调用完成、请求/响应异常摘要等其他日志；
+- 密钥防泄漏：按字段名（`key`、`api_key`、`token`、`password`、`auth`、`ssh_keys` 等）与本地环境变量密钥值双重脱敏，覆盖 URL、GET 参数、POST 表单体、JSON 响应和错误摘要，统一替换为 `[REDACTED]`，本地密钥不会打印到日志。
+
+如需自定义日志器，可使用 `createApiLogger({ level, dir, fileName, size, symlink })`。
 
 ## 类型检查
 

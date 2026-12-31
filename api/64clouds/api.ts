@@ -9,6 +9,7 @@
 
 import axios, { type AxiosInstance } from 'axios';
 import { ApiEnvKey, getEnv, requireEnv } from '../env';
+import { attachAxiosLogging, logInfo } from '../logger';
 import { SixtyFourCloudsHttpMethod } from './interface';
 import type {
   SixtyFourCloudsOperationName,
@@ -329,6 +330,14 @@ export class SixtyFourCloudsClient implements SixtyFourCloudsApi {
         : SIXTYFOURCLOUDS_DEFAULT_TIMEOUT_MS);
 
     this.http = options.axiosInstance ?? axios.create({ timeout });
+    // 请求与响应详情以 debug 级别记录 JSON 日志；密钥字段自动脱敏
+    attachAxiosLogging(this.http, '64clouds');
+    logInfo('client.initialized', {
+      provider: '64clouds',
+      baseUrl: this.baseUrl,
+      method: this.method,
+      veid: this.veid,
+    });
   }
 
   /** 统一请求：注入公共参数，按配置的 GET / POST 方式发送并返回扁平 JSON 响应。 */
@@ -349,9 +358,19 @@ export class SixtyFourCloudsClient implements SixtyFourCloudsApi {
       const response = await this.http.post<TResponse>(url, new URLSearchParams(payload).toString(), {
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       });
+      logInfo('api.request_completed', {
+        provider: '64clouds',
+        operation: path,
+        status: response.status,
+      });
       return response.data;
     }
     const response = await this.http.get<TResponse>(url, { params: payload });
+    logInfo('api.request_completed', {
+      provider: '64clouds',
+      operation: path,
+      status: response.status,
+    });
     return response.data;
   }
 
