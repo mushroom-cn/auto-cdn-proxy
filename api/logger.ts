@@ -110,6 +110,18 @@ export function scrub(value: unknown, secrets: readonly string[], seen = new Wea
   return result;
 }
 
+/** 输出本机时区的 ISO-8601 时间戳片段（pino timestamp 回调需返回原始 JSON 片段，含 `,"time":`）。 */
+function localIsoTime(): string {
+  const date = new Date();
+  const pad = (value: number, width = 2): string => String(value).padStart(width, '0');
+  const offsetMinutes = -date.getTimezoneOffset();
+  const sign = offsetMinutes >= 0 ? '+' : '-';
+  const absOffset = Math.abs(offsetMinutes);
+  const offset = `${sign}${pad(Math.floor(absOffset / 60))}:${pad(absOffset % 60)}`;
+  const iso = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}.${pad(date.getMilliseconds(), 3)}${offset}`;
+  return `,"time":"${iso}"`;
+}
+
 /** 构建 pino 配置（兜底脱敏与时间戳等）。 */
 function buildPinoOptions(level: string) {
   return {
@@ -117,7 +129,7 @@ function buildPinoOptions(level: string) {
     base: {
       service: 'auto-cdn-proxy',
     },
-    timestamp: pino.stdTimeFunctions.isoTime,
+    timestamp: localIsoTime,
     // pino 层兜底脱敏，与 scrub 双重保险
     redact: {
       paths: [
