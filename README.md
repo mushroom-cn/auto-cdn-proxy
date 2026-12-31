@@ -75,9 +75,8 @@ cp .env.example .env.local
 | `CLOUDFLARE_API_USER_SERVICE_KEY` | Cloudflare Origin CA 证书 API 的 UserServiceKey（官方 SDK 可选） |
 | `CLOUDFLARE_BASE_URL` | 官方 SDK API 基础地址，默认 `https://api.cloudflare.com/client/v4` |
 | `CLOUDFLARE_TIMEOUT_MS` | Cloudflare 请求超时（毫秒），默认 `60000`（代码兜底，与官方 SDK 默认一致） |
-| `CLOUDFLARE_LOG` | 官方 SDK 内部日志级别，默认 `warn`（可选 `debug` / `info` / `warn` / `error`） |
 | `CLOUDFLARE_CUSTOM_HEADERS` | 官方 SDK 默认请求头，每行一条 `Header: Value` |
-| `LOG_LEVEL` | 日志级别，默认 `debug`（使 axios 请求/响应详情可见），可设为 `info` 关闭 debug |
+| `LOG_LEVEL` | 项目唯一日志级别，默认 `debug`（pino、axios 请求/响应详情、Cloudflare SDK 均跟随；可设为 `info` / `warn` / `error` / `silent` 关闭 debug） |
 | `LOG_DIR` | 日志输出目录，默认 `logs`（相对当前工作目录，已由 `.gitignore` 忽略） |
 | `LOG_FILE_NAME` | 日志基础文件名，默认 `api` |
 
@@ -124,7 +123,7 @@ await kiwivm.snapshotCreate({ description: 'Automatic_Snapshot' });
 
 ## Cloudflare API
 
-`api/cloudflare` 直接导出官方 `cloudflare` npm 包 SDK 实例，不做二次封装。Token 从 `CLOUDFLARE_API_TOKEN` 加载，Account ID 从 `CLOUDFLARE_ACCOUNT_ID` 加载；项目统一从 `@api/cloudflare` 导入，接口清单与调用方式见 [Cloudflare 官方 api.md](https://github.com/cloudflare/cloudflare-typescript/blob/HEAD/api.md)。SDK 的 `fetch` 由 `@api/cloudflare/fetch` 的 `createAxiosFetch` 提供（基于公共 axios 模块 `@api/http`，复用 debug 日志拦截器），`logger` 由 `@api/cloudflare/logger` 的 `createSdkLogger` 提供（显式传 `provider`、统一脱敏与 info/debug 分级），`logLevel` 由 `toSdkLogLevel` 跟随项目 `LOG_LEVEL` 配置；`createCloudflareClient({ pinoLogger })` 可注入自定义项目日志器。
+`api/cloudflare` 直接导出官方 `cloudflare` npm 包 SDK 实例，不做二次封装。Token 从 `CLOUDFLARE_API_TOKEN` 加载，Account ID 从 `CLOUDFLARE_ACCOUNT_ID` 加载；项目统一从 `@api/cloudflare` 导入，接口清单与调用方式见 [Cloudflare 官方 api.md](https://github.com/cloudflare/cloudflare-typescript/blob/HEAD/api.md)。SDK 的 `fetch` 由 `@api/cloudflare/fetch` 的 `createAxiosFetch` 提供（基于公共 axios 模块 `@api/http`，复用 debug 日志拦截器），`logger` 由 `@api/cloudflare/logger` 的 `createSdkLogger` 提供（显式传 `provider`、统一脱敏与 info/debug 分级），`logLevel` 由 `toSdkLogLevel` 跟随项目唯一日志级别 `LOG_LEVEL`（不再单独使用 SDK 的 `CLOUDFLARE_LOG`）；`createCloudflareClient({ pinoLogger })` 可注入自定义项目日志器。
 
 ```ts
 import { cloudflare } from '@api/cloudflare';

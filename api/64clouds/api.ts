@@ -322,7 +322,7 @@ export class SixtyFourCloudsClient implements SixtyFourCloudsApi {
     this.key = resolveCredential(options.key, ApiEnvKey.SixtyFourCloudsApiKey);
     this.veid = resolveCredential(options.veid, ApiEnvKey.SixtyFourCloudsVeid);
 
-    const envMethod = getEnv('SIXTYFOURCLOUDS_HTTP_METHOD')?.trim().toUpperCase();
+    const envMethod = getEnv(ApiEnvKey.SixtyFourCloudsHttpMethod)?.trim().toUpperCase();
     this.method = options.method
       ?? (envMethod === SixtyFourCloudsHttpMethod.Post ? SixtyFourCloudsHttpMethod.Post : SixtyFourCloudsHttpMethod.Get);
 

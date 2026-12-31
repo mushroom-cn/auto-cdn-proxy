@@ -2,7 +2,7 @@
  * 本地 API 密钥有效性验证脚本
  *
  * 运行：pnpm run test:keys（或 pnpm exec tsx src/test-api-keys.ts）
- * 日志级别：debug（同时输出到 stdout 与本地 logs/ 目录）；
+ * 日志级别：跟随 LOG_LEVEL（默认 debug；同时输出到 stdout 与本地 logs/ 目录）；
  * 所有本地密钥值均经过脱敏，不会出现在日志或控制台输出中。
  *
  * 验证项：

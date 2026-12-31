@@ -21,7 +21,7 @@ import pino, { type Logger } from 'pino';
 import { resolve } from 'node:path';
 import { Writable } from 'node:stream';
 import process from 'node:process';
-import { getEnv } from '@api/env';
+import { ApiEnvKey, getEnv } from '@api/env';
 
 /** 脱敏占位符。 */
 export const REDACTED = '[REDACTED]';
@@ -161,11 +161,18 @@ export function setConsoleOutput(enabled: boolean): void {
   consoleOutputEnabled = enabled;
 }
 
-const level = getEnv('LOG_LEVEL') ?? 'debug';
+const DEFAULT_LOG_LEVEL = 'debug';
+const DEFAULT_LOG_DIR = 'logs';
+const DEFAULT_LOG_FILE_NAME = 'auto-cdn-proxy';
+
+const level = getEnv(ApiEnvKey.LogLevel) ?? DEFAULT_LOG_LEVEL;
 const transport = pino.transport({
   target: 'pino-roll',
   options: {
-    file: resolve(getEnv('LOG_DIR') ?? 'logs', getEnv('LOG_FILE_NAME') ?? 'api'),
+    file: resolve(
+      getEnv(ApiEnvKey.LogDir) ?? DEFAULT_LOG_DIR,
+      getEnv(ApiEnvKey.LogFileName) ?? DEFAULT_LOG_FILE_NAME,
+    ),
     frequency: 'daily',
     // 按日期命名滚动文件，例如 api.2026-12-31.1.log
     dateFormat: 'yyyy-MM-dd',

@@ -26,6 +26,8 @@ export const ApiEnvKey = {
   SixtyFourCloudsBaseUrl: 'SIXTYFOURCLOUDS_BASE_URL',
   /** 64clouds 请求超时（毫秒，默认 30000） */
   SixtyFourCloudsTimeoutMs: 'SIXTYFOURCLOUDS_TIMEOUT_MS',
+  /** 64clouds 传参方式 GET / POST（默认 GET） */
+  SixtyFourCloudsHttpMethod: 'SIXTYFOURCLOUDS_HTTP_METHOD',
   /** Cloudflare API Token（cloudflare npm 包） */
   CloudflareApiToken: 'CLOUDFLARE_API_TOKEN',
   /** Cloudflare Account ID（账户级 API 的 account_id 路径参数） */
@@ -40,10 +42,14 @@ export const ApiEnvKey = {
   CloudflareBaseUrl: 'CLOUDFLARE_BASE_URL',
   /** Cloudflare 请求超时（毫秒，缺省时由官方 SDK 兜底 60000） */
   CloudflareTimeoutMs: 'CLOUDFLARE_TIMEOUT_MS',
-  /** Cloudflare SDK 内部日志级别（默认 warn） */
-  CloudflareLog: 'CLOUDFLARE_LOG',
   /** Cloudflare 默认请求头（每行 "Header: Value"） */
   CloudflareCustomHeaders: 'CLOUDFLARE_CUSTOM_HEADERS',
+  /** 项目统一日志级别（pino / axios / Cloudflare SDK 均跟随此配置，默认 debug） */
+  LogLevel: 'LOG_LEVEL',
+  /** 日志输出目录（默认 logs） */
+  LogDir: 'LOG_DIR',
+  /** 日志基础文件名（默认 api） */
+  LogFileName: 'LOG_FILE_NAME',
 } as const;
 
 /** 环境变量名联合类型。 */
