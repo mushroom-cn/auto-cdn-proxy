@@ -23,9 +23,10 @@ api/
     api.ts                # createCloudflareClient 工厂（Token 从环境变量加载，无默认实例）
     index.ts              # 导出官方 SDK 全部类型与 createCloudflareClient 工厂
 src/
+  cli.ts                  # 基于 @clack/prompts 的交互式 CLI 入口
   test-api-keys.ts        # 本地密钥有效性验证脚本（JSON 日志，级别跟随 LOG_LEVEL）
+tsdown.config.ts          # tsdown 打包配置（输出 dist/cli.mjs）
 .env.example              # 环境变量模板（入库跟踪，复制为 .env.local 后填入真实密钥）
-km.md                     # 64clouds / KiwiVM REST API 原始文档
 tsconfig.json             # TS 严格模式配置（esnext + bundler 模块解析）
 ```
 
@@ -47,6 +48,8 @@ pnpm install
 | `pino-roll` | `^4.0.0` | 按日期滚动日志文件（pino transport） |
 | `dayjs` | `^1.11.23` | 按本机时区格式化日志时间戳 |
 | `cloudflare` | `^7.5.0` | Cloudflare 官方 TypeScript API 客户端（由 `api/cloudflare` 统一封装） |
+| `@clack/prompts` | `^1.9.1` | 交互式 CLI 提示与 spinner |
+| `tsdown` | `^0.23.13` | 基于 Rolldown 的 CLI 打包（devDependency） |
 | `typescript` | `^7.1.2` | 类型检查（devDependency） |
 | `@types/node` | `^26.6.12` | Node 类型声明（devDependency） |
 
@@ -164,6 +167,18 @@ pnpm run test:keys
 3. Cloudflare 官方 SDK `cloudflare.accounts.tokens.verify({ account_id })`，对应 `GET /client/v4/accounts/{account_id}/tokens/verify`（`CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`，未配置则跳过）
 
 任一密钥无效时退出码为 1；所有密钥值均脱敏，不出现在日志与控制台输出中。
+
+## 交互式 CLI 与打包
+
+`src/cli.ts` 基于 `@clack/prompts` 提供交互式只读检查菜单（NameSilo 余额、64clouds 服务信息、Cloudflare Token 验证、全部三方），支持取消与 spinner 进度；密钥仅从本地环境变量读取，详细请求日志仍写入 `logs/`，CLI 界面不输出密钥。
+
+```bash
+pnpm run cli    # 直接用 tsx 运行源码
+pnpm run build  # 使用 tsdown 打包为 dist/acp.mjs（已配置 bin: acp）
+node dist/acp.mjs
+```
+
+安装后也可直接运行 `acp`。`tsdown.config.ts` 配置 ESM + Node 22 目标、自动读取 `tsconfig.json` 的 `@api/*` 别名，`dist/` 已由 `.gitignore` 忽略。
 
 ## 类型检查
 
