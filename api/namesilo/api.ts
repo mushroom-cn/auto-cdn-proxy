@@ -9,7 +9,7 @@
 
 import axios, { type AxiosInstance } from 'axios';
 import { ApiEnvKey, getEnv, getEnvPositiveNumber, requireEnv } from '@api/env';
-import { createApiAxios } from '@api/http';
+import { createApiAxios, getApiDurationMs } from '@api/http';
 import type { Logger } from 'pino';
 import { logger as defaultLogger, logInfo } from '@api/logger';
 import {
@@ -848,6 +848,7 @@ export class NamesiloClient implements NamesiloApi {
         provider: 'namesilo',
         operation,
         status: response.status,
+        durationMs: getApiDurationMs(response),
       }, this.log);
       if (xmlResponse) {
         // type=xml 时返回原始 XML 字符串；结构与 JSON 一一对应（<request>/<reply>）

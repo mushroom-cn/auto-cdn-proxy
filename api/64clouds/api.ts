@@ -9,7 +9,7 @@
 
 import type { AxiosInstance } from 'axios';
 import { ApiEnvKey, getEnv, getEnvPositiveNumber, requireEnv } from '@api/env';
-import { createApiAxios } from '@api/http';
+import { createApiAxios, getApiDurationMs } from '@api/http';
 import type { Logger } from 'pino';
 import { logger as defaultLogger, logInfo } from '@api/logger';
 import { SixtyFourCloudsHttpMethod } from '@api/64clouds/interface';
@@ -367,6 +367,7 @@ export class SixtyFourCloudsClient implements SixtyFourCloudsApi {
         provider: '64clouds',
         operation: path,
         status: response.status,
+        durationMs: getApiDurationMs(response),
       }, this.log);
       return response.data;
     }
@@ -375,6 +376,7 @@ export class SixtyFourCloudsClient implements SixtyFourCloudsApi {
       provider: '64clouds',
       operation: path,
       status: response.status,
+      durationMs: getApiDurationMs(response),
     }, this.log);
     return response.data;
   }

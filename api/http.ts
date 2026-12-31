@@ -15,6 +15,7 @@ import axios, {
   type AxiosResponse,
   type InternalAxiosRequestConfig,
 } from 'axios';
+import { performance } from 'node:perf_hooks';
 import type { Logger } from 'pino';
 import {
   REDACTED,
@@ -82,14 +83,25 @@ function summarizeAxiosError(error: unknown, secrets: readonly string[]): Record
   } as Record<string, unknown>;
 }
 
+/** 由公共拦截器记录的响应耗时（毫秒），按响应对象索引，避免客户端重复计时。 */
+const responseDurations = new WeakMap<object, number>();
+
 /**
  * 为 axios 实例挂载请求/响应日志拦截器。
  * 请求配置与响应内容以 `debug` 级别输出，异常摘要以 `info` 级别输出；
  * 所有输出均经过字段名 + 本地密钥值双重脱敏，密钥不会打印到日志。
  */
 function attachAxiosLogging(http: AxiosInstance, provider: string, log: Logger = defaultLogger): AxiosInstance {
+  const startTimes = new WeakMap<object, number>();
+  const getDurationMs = (config: unknown): number | undefined => {
+    if (config === null || typeof config !== 'object') return undefined;
+    const startedAt = startTimes.get(config);
+    return startedAt === undefined ? undefined : Math.round((performance.now() - startedAt) * 100) / 100;
+  };
+
   http.interceptors.request.use(
     (config: InternalAxiosRequestConfig) => {
+      startTimes.set(config, performance.now());
       const secrets = collectLocalSecretValues();
       log.debug(
         scrub(
@@ -120,11 +132,14 @@ function attachAxiosLogging(http: AxiosInstance, provider: string, log: Logger =
   http.interceptors.response.use(
     (response: AxiosResponse): AxiosResponse => {
       const secrets = collectLocalSecretValues();
+      const durationMs = getDurationMs(response.config);
+      if (durationMs !== undefined) responseDurations.set(response, durationMs);
       log.debug(
         scrub(
           {
             provider,
             event: 'axios.response',
+            durationMs,
             response: {
               status: response.status,
               statusText: response.statusText,
@@ -140,12 +155,27 @@ function attachAxiosLogging(http: AxiosInstance, provider: string, log: Logger =
     },
     (error: unknown): Promise<never> => {
       const secrets = collectLocalSecretValues();
-      log.info({ provider, event: 'axios.response_error', error: summarizeAxiosError(error, secrets) }, 'axios response error');
+      const err = error as Partial<AxiosError>;
+      log.info(
+        {
+          provider,
+          event: 'axios.response_error',
+          durationMs: getDurationMs(err.config),
+          error: summarizeAxiosError(error, secrets),
+        },
+        'axios response error',
+      );
       return Promise.reject(error);
     },
   );
 
   return http;
+}
+
+/** 读取某次 axios 响应的耗时（毫秒）；未经过公共拦截器时返回 `undefined`。 */
+export function getApiDurationMs(response: unknown): number | undefined {
+  if (response === null || typeof response !== 'object') return undefined;
+  return responseDurations.get(response);
 }
 
 /** `createApiAxios` 可选配置。 */
