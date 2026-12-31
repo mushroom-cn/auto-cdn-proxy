@@ -59,8 +59,14 @@ cp .env.example .env.local
 | `NAMESILO_API_KEY` | NameSilo Domain API Key（账户 API Manager 获取） |
 | `SIXTYFOURCLOUDS_API_KEY` | 64clouds / KiwiVM API Key（账单后台 CSV 导出） |
 | `SIXTYFOURCLOUDS_VEID` | 64clouds VPS 实例 ID（VEID） |
-| `CLOUDFLARE_API_TOKEN` | Cloudflare API Token（可选） |
-| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare Account ID（账户级 API 的 `account_id` 参数，`cloudflare.accounts.tokens.verify` 必填） |
+| `CLOUDFLARE_API_TOKEN` | Cloudflare API Token（推荐认证方式；官方 SDK 自动读取） |
+| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare Account ID（账户级 API 的 `account_id` 参数，`cloudflare.accounts.tokens.verify` 必填；SDK 本身不读取） |
+| `CLOUDFLARE_API_KEY` | Cloudflare 旧版 Global API Key（官方 SDK 可选，与 `CLOUDFLARE_EMAIL` 配合使用） |
+| `CLOUDFLARE_EMAIL` | Cloudflare 账户邮箱（官方 SDK 可选，Global API Key 认证） |
+| `CLOUDFLARE_API_USER_SERVICE_KEY` | Cloudflare Origin CA 证书 API 的 UserServiceKey（官方 SDK 可选） |
+| `CLOUDFLARE_BASE_URL` | 官方 SDK API 基础地址，默认 `https://api.cloudflare.com/client/v4` |
+| `CLOUDFLARE_LOG` | 官方 SDK 内部日志级别，默认 `warn`（可选 `debug` / `info` / `warn` / `error`） |
+| `CLOUDFLARE_CUSTOM_HEADERS` | 官方 SDK 默认请求头，每行一条 `Header: Value` |
 | `LOG_LEVEL` | 日志级别，默认 `debug`（使 axios 请求/响应详情可见），可设为 `info` 关闭 debug |
 | `LOG_DIR` | 日志输出目录，默认 `logs`（相对当前工作目录，已由 `.gitignore` 忽略） |
 | `LOG_FILE_NAME` | 日志基础文件名，默认 `api` |

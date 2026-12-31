@@ -22,6 +22,18 @@ export const ApiEnvKey = {
   CloudflareApiToken: 'CLOUDFLARE_API_TOKEN',
   /** Cloudflare Account ID（账户级 API 的 account_id 路径参数） */
   CloudflareAccountId: 'CLOUDFLARE_ACCOUNT_ID',
+  /** Cloudflare 旧版 Global API Key（与 CloudflareEmail 配合，优先使用 CloudflareApiToken） */
+  CloudflareApiKey: 'CLOUDFLARE_API_KEY',
+  /** Cloudflare 账户邮箱（Global API Key 认证） */
+  CloudflareEmail: 'CLOUDFLARE_EMAIL',
+  /** Cloudflare Origin CA 证书 API 的 UserServiceKey */
+  CloudflareApiUserServiceKey: 'CLOUDFLARE_API_USER_SERVICE_KEY',
+  /** Cloudflare API 基础地址（默认 https://api.cloudflare.com/client/v4） */
+  CloudflareBaseUrl: 'CLOUDFLARE_BASE_URL',
+  /** Cloudflare SDK 内部日志级别（默认 warn） */
+  CloudflareLog: 'CLOUDFLARE_LOG',
+  /** Cloudflare 默认请求头（每行 "Header: Value"） */
+  CloudflareCustomHeaders: 'CLOUDFLARE_CUSTOM_HEADERS',
 } as const;
 
 /** 环境变量名联合类型。 */
