@@ -50,6 +50,8 @@ export const ApiEnvKey = {
   LogDir: 'LOG_DIR',
   /** 日志基础文件名（默认 api） */
   LogFileName: 'LOG_FILE_NAME',
+  /** 日志脱敏占位符（默认 [REDACTED]） */
+  LogRedactedPlaceholder: 'LOG_REDACTED_PLACEHOLDER',
 } as const;
 
 /** 环境变量名联合类型。 */

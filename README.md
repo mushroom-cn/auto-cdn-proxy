@@ -79,6 +79,7 @@ cp .env.example .env.local
 | `LOG_LEVEL` | 项目唯一日志级别，默认 `debug`（pino、axios 请求/响应详情、Cloudflare SDK 均跟随；可设为 `info` / `warn` / `error` / `silent` 关闭 debug） |
 | `LOG_DIR` | 日志输出目录，默认 `logs`（相对当前工作目录，已由 `.gitignore` 忽略） |
 | `LOG_FILE_NAME` | 日志基础文件名，默认 `api` |
+| `LOG_REDACTED_PLACEHOLDER` | 日志脱敏占位符，默认 `[REDACTED]` |
 
 加载优先级：`进程已有环境变量 > .env.local > .env`，由 `api/env.ts` 在模块加载时通过 `dotenv.config` 自动执行，也可通过 `loadLocalEnv({ cwd, files, override })` 手动重新加载。缺失必填密钥时 `requireEnv` 会抛出明确提示。`.env` / `.env.*`（含 `.env.local`、`.env.production` 等本地实际配置）均在 `.gitignore` 中忽略、不入库；仅 `.env.example` 模板通过 `!.env.example` 例外规则自动跟踪并提交。
 
@@ -145,7 +146,7 @@ console.log(account.name, account.type);
 
 - **debug（level 20）**：axios 请求与响应详情（method、url、params、data、status、响应体、`durationMs` 耗时），由 `@api/http` 的 `attachAxiosLogging` 拦截器挂载到 NameSilo、64clouds 客户端以及 Cloudflare SDK 的 `fetch`；
 - **info（level 30）**：客户端初始化、接口调用完成（含 `operation`、`status`、`durationMs`）、请求/响应异常摘要（含 `durationMs`）等其他日志；
-- 密钥防泄漏：按字段名（`key`、`api_key`、`veid`、`account_id`、`token`、`password`、`auth`、`ssh_keys` 等）与本地环境变量密钥值/Account ID/VEID 双重脱敏，覆盖 URL、GET 参数、POST 表单体、JSON 响应和错误摘要，统一替换为 `[REDACTED]`，本地密钥与敏感标识不会打印到日志。
+- 密钥防泄漏：按字段名（`key`、`api_key`、`veid`、`account_id`、`token`、`password`、`auth`、`ssh_keys` 等）与本地环境变量密钥值/Account ID/VEID 双重脱敏，覆盖 URL、GET 参数、POST 表单体、JSON 响应和错误摘要，统一替换为脱敏占位符（默认 `[REDACTED]`，可由 `LOG_REDACTED_PLACEHOLDER` 配置），本地密钥与敏感标识不会打印到日志。
 
 项目全局共享同一个 `logger` 实例（`@api/logger` 导出），默认仅写本地文件；调用 `setConsoleOutput(true)` 可让它同时输出到 stdout，无需重建实例。目录/文件名/级别由 `LOG_DIR`、`LOG_FILE_NAME`、`LOG_LEVEL` 配置；NameSilo / 64clouds 客户端支持构造选项 `logger`，Cloudflare 支持 `createCloudflareClient({ pinoLogger })` 注入自定义 pino 实例。
 

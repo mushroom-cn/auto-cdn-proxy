@@ -12,7 +12,7 @@
  * - 密钥防护（双重脱敏）：
  *   1. 按字段名脱敏密钥与实例标识字段（key、api_key、veid、account_id、token、password、auth、ssh_keys 等）；
  *   2. 按值脱敏：本地环境变量中的密钥及 Account ID / VEID 一旦出现在 URL、GET 参数、
- *      POST 表单体、JSON 响应或错误消息中，一律替换为 `[REDACTED]`。
+ *      POST 表单体、JSON 响应或错误消息中，一律替换为脱敏占位符（默认 `[REDACTED]`，可通过 `LOG_REDACTED_PLACEHOLDER` 配置）。
  *      因此本地密钥与敏感标识不会以任何形式打印到日志。
  */
 
@@ -23,8 +23,12 @@ import { Writable } from 'node:stream';
 import process from 'node:process';
 import { ApiEnvKey, getEnv } from '@api/env';
 
-/** 脱敏占位符。 */
-export const REDACTED = '[REDACTED]';
+/** 默认脱敏占位符。 */
+const DEFAULT_REDACTED = '[REDACTED]';
+
+/** 脱敏占位符，可通过 `LOG_REDACTED_PLACEHOLDER` 配置，留空使用默认值。 */
+const placeholder = getEnv(ApiEnvKey.LogRedactedPlaceholder);
+export const REDACTED = placeholder !== undefined && placeholder !== '' ? placeholder : DEFAULT_REDACTED;
 
 /** 需要按字段名脱敏的敏感字段（统一转小写匹配）。 */
 export const SECRET_FIELDS = new Set([
@@ -72,7 +76,7 @@ export function collectLocalSecretValues(): string[] {
   return [...values].sort((a, b) => b.length - a.length);
 }
 
-/** 对字符串执行按值脱敏：任何本地密钥值出现即替换为 `[REDACTED]`。 */
+/** 对字符串执行按值脱敏：任何本地密钥值出现即替换为当前脱敏占位符。 */
 export function scrubString(text: string, secrets: readonly string[]): string {
   let result = text;
   for (const secret of secrets) {
