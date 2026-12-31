@@ -4,13 +4,14 @@
  * 与 `interface.ts`（全部类型 / 枚举 / 默认值 / 嵌套结构）分离。
  * 文档约定：所有参数（包括公共参数 veid、api_key）均可通过 GET 查询串或 POST 表单传递；
  * 客户端通过 `method` 选项（或 `SIXTYFOURCLOUDS_HTTP_METHOD` 环境变量）在 GET / POST 间切换，默认 GET。
- * 密钥与 VEID 默认从本地环境变量加载（`../env.js`），显式传入构造选项时优先。
+ * 密钥与 VEID 默认从本地环境变量加载（`@api/env`），显式传入构造选项时优先。
  */
 
 import axios, { type AxiosInstance } from 'axios';
-import { ApiEnvKey, getEnv, requireEnv } from '../env';
-import { attachAxiosLogging, logInfo } from '../logger';
-import { SixtyFourCloudsHttpMethod } from './interface';
+import { ApiEnvKey, getEnv, requireEnv } from '@api/env';
+import type { Logger } from 'pino';
+import { attachAxiosLogging, logger as defaultLogger, logInfo } from '@api/logger';
+import { SixtyFourCloudsHttpMethod } from '@api/64clouds/interface';
 import type {
   SixtyFourCloudsOperationName,
   SixtyFourCloudsResponseBase,
@@ -104,7 +105,7 @@ import type {
   KiwivmGetNotificationPreferencesResponse,
   KiwivmSetNotificationPreferencesParams,
   KiwivmSetNotificationPreferencesResponse,
-} from './interface';
+} from '@api/64clouds/interface';
 
 /** 默认 API 根地址（含版本前缀 `/v1`）。 */
 export const SIXTYFOURCLOUDS_DEFAULT_BASE_URL = 'https://api.64clouds.com/v1';
@@ -114,7 +115,7 @@ export const SIXTYFOURCLOUDS_DEFAULT_TIMEOUT_MS = 30_000;
 
 /**
  * `SixtyFourCloudsClient` 构造选项。
- * `key` / `veid` 均可选：默认从 `../env.js` 加载本地环境变量，显式传入时优先。
+ * `key` / `veid` 均可选：默认从 `@api/env` 加载本地环境变量，显式传入时优先。
  */
 export interface SixtyFourCloudsClientOptions {
   /**
@@ -148,6 +149,8 @@ export interface SixtyFourCloudsClientOptions {
    * 类型：`AxiosInstance`；枚举：无；默认值：新建 `axios.create({ timeout })`
    */
   axiosInstance?: AxiosInstance;
+  /** [可选] 自定义 pino 日志器；类型：`Logger`；默认值：全局 `logger`（仅写文件） */
+  logger?: Logger;
 }
 
 /**
@@ -310,8 +313,10 @@ export class SixtyFourCloudsClient implements SixtyFourCloudsApi {
   private readonly method: SixtyFourCloudsHttpMethod;
   private readonly baseUrl: string;
   private readonly http: AxiosInstance;
+  private readonly log: Logger;
 
   constructor(options: SixtyFourCloudsClientOptions = {}) {
+    this.log = options.logger ?? defaultLogger;
     this.key = resolveCredential(options.key, ApiEnvKey.SixtyFourCloudsApiKey);
     this.veid = resolveCredential(options.veid, ApiEnvKey.SixtyFourCloudsVeid);
 
@@ -331,13 +336,13 @@ export class SixtyFourCloudsClient implements SixtyFourCloudsApi {
 
     this.http = options.axiosInstance ?? axios.create({ timeout });
     // 请求与响应详情以 debug 级别记录 JSON 日志；密钥字段自动脱敏
-    attachAxiosLogging(this.http, '64clouds');
+    attachAxiosLogging(this.http, '64clouds', this.log);
     logInfo('client.initialized', {
       provider: '64clouds',
       baseUrl: this.baseUrl,
       method: this.method,
       veid: this.veid,
-    });
+    }, this.log);
   }
 
   /** 统一请求：注入公共参数，按配置的 GET / POST 方式发送并返回扁平 JSON 响应。 */
@@ -362,7 +367,7 @@ export class SixtyFourCloudsClient implements SixtyFourCloudsApi {
         provider: '64clouds',
         operation: path,
         status: response.status,
-      });
+      }, this.log);
       return response.data;
     }
     const response = await this.http.get<TResponse>(url, { params: payload });
@@ -370,7 +375,7 @@ export class SixtyFourCloudsClient implements SixtyFourCloudsApi {
       provider: '64clouds',
       operation: path,
       status: response.status,
-    });
+    }, this.log);
     return response.data;
   }
 

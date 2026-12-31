@@ -8,13 +8,14 @@
  */
 
 import axios, { type AxiosInstance } from 'axios';
-import { ApiEnvKey, requireEnv } from '../env';
-import { attachAxiosLogging, logInfo } from '../logger';
+import { ApiEnvKey, requireEnv } from '@api/env';
+import type { Logger } from 'pino';
+import { attachAxiosLogging, logger as defaultLogger, logInfo } from '@api/logger';
 import {
   NameSiloApiVersion,
   NameSiloOperationPaths,
   NameSiloResponseType,
-} from './interface';
+} from '@api/namesilo/interface';
 import type {
   NameSiloReplyBase,
   NameSiloResponse,
@@ -154,13 +155,13 @@ import type {
   WatchAuctionResponse,
   WhoisInfoParams,
   WhoisInfoResponse,
-} from './interface';
+} from '@api/namesilo/interface';
 
 /** NamesiloClient 构造选项。 */
 export interface NamesiloClientOptions {
   /**
    * [可选] NameSilo 账户 API Key（API Manager 获取，GET 传参 `key`）。
-   * 类型：`string`；默认值：从 `../env.js` 的 `requireEnv(ApiEnvKey.NameSiloApiKey)` 加载
+   * 类型：`string`；默认值：从 `@api/env` 的 `requireEnv(ApiEnvKey.NameSiloApiKey)` 加载
    * （即本地环境变量 `NAMESILO_API_KEY` / `.env.local` / `.env`）；显式传入 `key` 时优先使用传入值。
    */
   key?: string;
@@ -172,6 +173,8 @@ export interface NamesiloClientOptions {
   baseUrl?: string;
   /** [可选] 自定义 axios 实例（便于注入 adapter / 拦截器等）。类型：`AxiosInstance`；默认值：`axios.create({ baseURL, paramsSerializer })` */
   axiosInstance?: AxiosInstance;
+  /** [可选] 自定义 pino 日志器；类型：`Logger`；默认值：全局 `logger`（仅写文件） */
+  logger?: Logger;
 }
 
 /**
@@ -769,8 +772,10 @@ export class NamesiloClient implements NamesiloApi {
   private readonly baseUrl: string;
   private readonly requestBaseUrl: string | undefined;
   private readonly http: AxiosInstance;
+  private readonly log: Logger;
 
   constructor(options: NamesiloClientOptions = {}) {
+    this.log = options.logger ?? defaultLogger;
     this.key = options.key ?? requireEnv(ApiEnvKey.NameSiloApiKey);
     this.version = options.version ?? NameSiloApiVersion.V1;
     this.type = options.type ?? NameSiloResponseType.Json;
@@ -784,13 +789,13 @@ export class NamesiloClient implements NamesiloApi {
       paramsSerializer: { serialize: serializeNameSiloParams },
     });
     // 请求与响应详情以 debug 级别记录 JSON 日志；密钥字段自动脱敏
-    attachAxiosLogging(this.http, 'namesilo');
+    attachAxiosLogging(this.http, 'namesilo', this.log);
     logInfo('client.initialized', {
       provider: 'namesilo',
       baseUrl: this.baseUrl,
       version: this.version,
       type: this.type,
-    });
+    }, this.log);
   }
 
   /** 构造查询参数：公共参数 + 业务参数；数组值按同名重复参数输出。 */
@@ -826,7 +831,7 @@ export class NamesiloClient implements NamesiloApi {
         provider: 'namesilo',
         operation,
         status: response.status,
-      });
+      }, this.log);
       if (xmlResponse) {
         // type=xml 时返回原始 XML 字符串；结构与 JSON 一一对应（<request>/<reply>）
         return response.data as unknown as TResponse;

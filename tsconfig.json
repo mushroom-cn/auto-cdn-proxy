@@ -9,6 +9,10 @@
     // See also https://aka.ms/tsconfig/module
     "module": "esnext",
     "moduleResolution": "bundler",
+    // 路径别名：项目内统一使用 @api/xxx 导入 api 目录下模块，不使用相对路径
+    "paths": {
+      "@api/*": ["./api/*"]
+    },
     "target": "esnext",
     "types": ["node"],
     // For nodejs:

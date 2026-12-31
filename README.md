@@ -16,7 +16,12 @@ api/
     interface.ts          # 64clouds / KiwiVM 全部入参、出参、枚举、默认值类型声明
     api.ts                # SixtyFourCloudsApi 契约与 SixtyFourCloudsClient（axios）实现
     index.ts              # 统一导出
-.env.example              # 本地环境变量模板
+  cloudflare/
+    api.ts                # 导出官方 cloudflare SDK 实例（Token 从环境变量加载）
+    index.ts              # 统一导出官方 SDK 全部类型与实例
+src/
+  test-api-keys.ts        # 本地密钥有效性验证脚本（debug 级别 JSON 日志）
+.env.example              # 本地环境变量模板（已被 .gitignore 排除，需手动维护）
 km.md                     # 64clouds / KiwiVM REST API 原始文档
 tsconfig.json             # TS 严格模式配置（esnext + bundler 模块解析）
 ```
@@ -37,7 +42,7 @@ pnpm install
 | `dotenv` | `^18.0.10` | 加载本地 `.env.local` / `.env` 环境变量 |
 | `pino` | `^10.4.0` | JSON 结构化日志 |
 | `pino-roll` | `^4.0.0` | 按日期滚动日志文件（pino transport） |
-| `cloudflare` | `^7.5.0` | Cloudflare TypeScript API 客户端（已安装，预留） |
+| `cloudflare` | `^7.5.0` | Cloudflare 官方 TypeScript API 客户端（由 `api/cloudflare` 统一封装） |
 | `typescript` | `^7.1.2` | 类型检查（devDependency） |
 | `@types/node` | `^26.6.12` | Node 类型声明（devDependency） |
 
@@ -55,11 +60,12 @@ cp .env.example .env.local
 | `SIXTYFOURCLOUDS_API_KEY` | 64clouds / KiwiVM API Key（账单后台 CSV 导出） |
 | `SIXTYFOURCLOUDS_VEID` | 64clouds VPS 实例 ID（VEID） |
 | `CLOUDFLARE_API_TOKEN` | Cloudflare API Token（可选） |
+| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare Account ID（账户级 API 的 `account_id` 参数，`cloudflare.accounts.tokens.verify` 必填） |
 | `LOG_LEVEL` | 日志级别，默认 `debug`（使 axios 请求/响应详情可见），可设为 `info` 关闭 debug |
 | `LOG_DIR` | 日志输出目录，默认 `logs`（相对当前工作目录，已由 `.gitignore` 忽略） |
 | `LOG_FILE_NAME` | 日志基础文件名，默认 `api` |
 
-加载优先级：`进程已有环境变量 > .env.local > .env`，由 `api/env.ts` 在模块加载时通过 `dotenv.config` 自动执行，也可通过 `loadLocalEnv({ cwd, files, override })` 手动重新加载。缺失必填密钥时 `requireEnv` 会抛出明确提示。`.env` / `.env.*` 已在 `.gitignore` 中忽略，仅 `.env.example` 入库。
+加载优先级：`进程已有环境变量 > .env.local > .env`，由 `api/env.ts` 在模块加载时通过 `dotenv.config` 自动执行，也可通过 `loadLocalEnv({ cwd, files, override })` 手动重新加载。缺失必填密钥时 `requireEnv` 会抛出明确提示。`.env` / `.env.*` / `.env.example` 均已在 `.gitignore` 中忽略，均不入库，后续由本地手动维护。
 
 ## NameSilo Domain API
 
@@ -68,7 +74,7 @@ cp .env.example .env.local
 每个操作均提供 `XxxParams`（入参）、`XxxReply`（出参）、`XxxResponse`（完整返回值，含 `request` 回显与 `reply` 主体）。字段 JSDoc 标注必填/可选、参数名、类型、枚举、默认值与文档说明；`NameSiloResponseCode` 收录全部 42 个标准响应码。
 
 ```ts
-import { createNamesiloClient } from './api/namesilo';
+import { createNamesiloClient } from '@api/namesilo';
 
 // key 不传时自动读取 NAMESILO_API_KEY
 const namesilo = createNamesiloClient();
@@ -89,7 +95,7 @@ console.log(result.reply.code, result.reply.domain, result.reply.order_amount);
 响应为扁平 JSON（无外层包络），公共字段 `error` 为 0 表示成功，非 0 时查看 `message`。`basicShell/exec` 的 `error` 为命令退出码、`message` 为控制台输出。
 
 ```ts
-import { createSixtyFourCloudsClient } from './api/64clouds';
+import { createSixtyFourCloudsClient } from '@api/64clouds';
 
 // key 与 veid 不传时自动读取 SIXTYFOURCLOUDS_API_KEY / SIXTYFOURCLOUDS_VEID
 const kiwivm = createSixtyFourCloudsClient();
@@ -100,15 +106,47 @@ console.log(info.hostname, info.plan, info.ip_addresses);
 await kiwivm.snapshotCreate({ description: 'Automatic_Snapshot' });
 ```
 
+## Cloudflare API
+
+`api/cloudflare` 直接导出官方 `cloudflare` npm 包 SDK 实例，不做二次封装。Token 从 `CLOUDFLARE_API_TOKEN` 加载，Account ID 从 `CLOUDFLARE_ACCOUNT_ID` 加载；项目统一从 `@api/cloudflare` 导入，接口清单与调用方式见 [Cloudflare 官方 api.md](https://github.com/cloudflare/cloudflare-typescript/blob/HEAD/api.md)。
+
+```ts
+import { cloudflare } from '@api/cloudflare';
+import { ApiEnvKey, getEnv } from '@api/env';
+
+const accountId = getEnv(ApiEnvKey.CloudflareAccountId)!;
+// GET /accounts/{account_id}/tokens/verify
+const verification = await cloudflare.accounts.tokens.verify({ account_id: accountId });
+console.log(verification.status === 'active');
+
+// 其他官方 SDK 资源（如 accounts.get / zones.list / dns.records.list）直接按 api.md 调用
+const account = await cloudflare.accounts.get({ account_id: accountId });
+console.log(account.name, account.type);
+```
+
 ## JSON 日志（pino）
 
 `api/logger.ts` 基于 pino + pino-roll 输出每行一条 JSON 日志到本地目录，按日期自动滚动，文件名形如 `logs/api.2026-12-31.1.log`：
 
 - **debug（level 20）**：axios 请求与响应详情（method、url、params、data、status、响应体），通过 `attachAxiosLogging` 拦截器挂载到两个客户端；
 - **info（level 30）**：客户端初始化、接口调用完成、请求/响应异常摘要等其他日志；
-- 密钥防泄漏：按字段名（`key`、`api_key`、`token`、`password`、`auth`、`ssh_keys` 等）与本地环境变量密钥值双重脱敏，覆盖 URL、GET 参数、POST 表单体、JSON 响应和错误摘要，统一替换为 `[REDACTED]`，本地密钥不会打印到日志。
+- 密钥防泄漏：按字段名（`key`、`api_key`、`veid`、`account_id`、`token`、`password`、`auth`、`ssh_keys` 等）与本地环境变量密钥值/Account ID/VEID 双重脱敏，覆盖 URL、GET 参数、POST 表单体、JSON 响应和错误摘要，统一替换为 `[REDACTED]`，本地密钥与敏感标识不会打印到日志。
 
-如需自定义日志器，可使用 `createApiLogger({ level, dir, fileName, size, symlink })`。
+如需自定义日志器，可使用 `createApiLogger({ level, dir, fileName, size, symlink, console })`，其中 `console: true` 可同时输出到 stdout；两个客户端也支持通过构造选项 `logger` 注入自定义 pino 实例。
+
+## 本地密钥验证脚本
+
+```bash
+pnpm run test:keys
+```
+
+该脚本以 `debug` 级别输出 JSON 日志（同时写 stdout 与本地 `logs/` 目录），依次验证：
+
+1. NameSilo `getAccountBalance`（`NAMESILO_API_KEY`）
+2. 64clouds / KiwiVM `getServiceInfo`（`SIXTYFOURCLOUDS_API_KEY` + `SIXTYFOURCLOUDS_VEID`）
+3. Cloudflare 官方 SDK `cloudflare.accounts.tokens.verify({ account_id })`，对应 `GET /client/v4/accounts/{account_id}/tokens/verify`（`CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`，未配置则跳过）
+
+任一密钥无效时退出码为 1；所有密钥值均脱敏，不出现在日志与控制台输出中。
 
 ## 类型检查
 
@@ -116,4 +154,4 @@ await kiwivm.snapshotCreate({ description: 'Automatic_Snapshot' });
 pnpm exec tsc --noEmit
 ```
 
-项目采用无扩展名的相对导入（如 `import ... from './interface'`），`tsconfig.json` 使用 `module: "esnext"` + `moduleResolution: "bundler"` + `verbatimModuleSyntax` + `exactOptionalPropertyTypes`；类型-only 导入统一使用 `import type`。
+项目统一通过 `@api/*` 路径别名导入 `api/` 下模块（如 `import { createNamesiloClient } from '@api/namesilo'`），不使用相对路径。`tsconfig.json` 配置 `"paths": { "@api/*": ["./api/*"] }`，并使用 `module: "esnext"` + `moduleResolution: "bundler"` + `verbatimModuleSyntax` + `exactOptionalPropertyTypes`；类型-only 导入统一使用 `import type`。`tsx` 运行脚本时自动读取该别名配置。

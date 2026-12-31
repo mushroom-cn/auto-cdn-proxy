@@ -988,9 +988,9 @@ export interface GetAccountBalanceParams {
 export interface GetAccountBalanceReply extends NameSiloReplyBase {
   /**
    * 当前账户余额（美元）。
-   * 类型：`number`；枚举：无；默认值：无
+   * 类型：`string | number`（JSON 响应实测返回字符串，如 `"0.00"`；XML 或文档示例可能表现为数值）；枚举：无；默认值：无
    */
-  balance: number;
+  balance: string | number;
 }
 
 /**

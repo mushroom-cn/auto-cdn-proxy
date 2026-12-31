@@ -8,17 +8,17 @@
  * - 默认日志级别为 `debug`（保证请求/响应详情默认可见），可通过 `LOG_LEVEL` 覆盖；
  * - 目录与文件名可通过 `LOG_DIR`、`LOG_FILE_NAME` 覆盖；默认 `logs/api.YYYY-MM-DD.1.log`；
  * - 密钥防护（双重脱敏）：
- *   1. 按字段名脱敏密钥字段（key、api_key、token、password、auth、ssh_keys 等）；
- *   2. 按值脱敏：本地环境变量中的密钥值一旦出现在 URL、GET 参数、POST 表单体、
- *      JSON 响应或错误消息中，一律替换为 `[REDACTED]`。
- *      因此本地密钥不会以任何形式打印到日志。
+ *   1. 按字段名脱敏密钥与实例标识字段（key、api_key、veid、account_id、token、password、auth、ssh_keys 等）；
+ *   2. 按值脱敏：本地环境变量中的密钥及 Account ID / VEID 一旦出现在 URL、GET 参数、
+ *      POST 表单体、JSON 响应或错误消息中，一律替换为 `[REDACTED]`。
+ *      因此本地密钥与敏感标识不会以任何形式打印到日志。
  */
 
 import type { AxiosError, AxiosInstance, AxiosResponse, InternalAxiosRequestConfig } from 'axios';
 import pino, { type Logger } from 'pino';
 import { resolve } from 'node:path';
 import process from 'node:process';
-import { getEnv } from './env';
+import { getEnv } from '@api/env';
 
 const REDACTED = '[REDACTED]';
 
@@ -36,6 +36,8 @@ export interface ApiLoggerOptions {
   size?: string | number;
   /** 是否创建指向当前日志文件的 `current.log` 软链接；默认值：`false` */
   symlink?: boolean;
+  /** 是否同时打印到标准输出（stdout）；默认值：`false`（仅写文件） */
+  console?: boolean;
 }
 
 /** 需要按字段名脱敏的敏感字段（统一转小写匹配）。 */
@@ -43,6 +45,9 @@ const SECRET_FIELDS = new Set([
   'key',
   'api_key',
   'apikey',
+  'veid',
+  'account_id',
+  'accountid',
   'token',
   'access_token',
   'api_token',
@@ -67,11 +72,14 @@ const SECRET_FIELDS = new Set([
 /** 从本地环境变量名识别密钥变量名。 */
 const SECRET_ENV_NAME = /(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD|AUTH|CREDENTIAL)/i;
 
-/** 收集本地环境变量中所有疑似密钥的值（长度 >= 4，避免误伤短值），按长度降序排列。 */
+/** 除密钥外还需要按值脱敏的本地环境标识（避免 Account ID / VEID 出现在 URL 路径或响应中）。 */
+const SENSITIVE_ENV_IDS = ['CLOUDFLARE_ACCOUNT_ID', 'SIXTYFOURCLOUDS_VEID'] as const;
+
+/** 收集本地环境变量中所有疑似密钥与敏感标识的值（长度 >= 4，避免误伤短值），按长度降序排列。 */
 function collectLocalSecretValues(): string[] {
   const values = new Set<string>();
   for (const [name, value] of Object.entries(process.env)) {
-    if (value !== undefined && value.length >= 4 && SECRET_ENV_NAME.test(name)) {
+    if (value !== undefined && value.length >= 4 && (SECRET_ENV_NAME.test(name) || SENSITIVE_ENV_IDS.includes(name as (typeof SENSITIVE_ENV_IDS)[number]))) {
       values.add(value);
     }
   }
@@ -198,6 +206,14 @@ export function createApiLogger(options: ApiLoggerOptions = {}): Logger {
     },
   });
 
+  // 可选同时输出到 stdout，便于脚本运行时直接观察 debug 日志
+  const stream = options.console === true
+    ? pino.multistream([
+        { level, stream: process.stdout },
+        { level, stream: transport },
+      ])
+    : transport;
+
   return pino(
     {
       level,
@@ -211,6 +227,9 @@ export function createApiLogger(options: ApiLoggerOptions = {}): Logger {
           '**.key',
           '**.api_key',
           '**.apikey',
+          '**.veid',
+          '**.account_id',
+          '**.accountId',
           '**.token',
           '**.secret',
           '**.password',
@@ -221,7 +240,7 @@ export function createApiLogger(options: ApiLoggerOptions = {}): Logger {
         censor: REDACTED,
       },
     },
-    transport,
+    stream,
   );
 }
 
@@ -231,6 +250,11 @@ export const logger = createApiLogger();
 /** 记录 `info` 级别的通用业务日志（客户端初始化、接口调用完成等），输出前统一脱敏。 */
 export function logInfo(event: string, fields: Record<string, unknown> = {}, log: Logger = logger): void {
   log.info(scrub({ ...fields, event }, collectLocalSecretValues()) as Record<string, unknown>, event);
+}
+
+/** 记录 `debug` 级别的日志（非 axios 请求/响应详情，如官方 SDK 的请求/响应），输出前统一脱敏。 */
+export function logDebug(event: string, fields: Record<string, unknown> = {}, log: Logger = logger): void {
+  log.debug(scrub({ ...fields, event }, collectLocalSecretValues()) as Record<string, unknown>, event);
 }
 
 /**

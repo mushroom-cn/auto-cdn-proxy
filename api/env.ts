@@ -20,6 +20,8 @@ export const ApiEnvKey = {
   SixtyFourCloudsVeid: 'SIXTYFOURCLOUDS_VEID',
   /** Cloudflare API Token（cloudflare npm 包） */
   CloudflareApiToken: 'CLOUDFLARE_API_TOKEN',
+  /** Cloudflare Account ID（账户级 API 的 account_id 路径参数） */
+  CloudflareAccountId: 'CLOUDFLARE_ACCOUNT_ID',
 } as const;
 
 /** 环境变量名联合类型。 */
