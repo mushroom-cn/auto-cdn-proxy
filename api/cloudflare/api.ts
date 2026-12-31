@@ -13,21 +13,12 @@
 import Cloudflare, { type ClientOptions } from 'cloudflare';
 import type { Logger as PinoLogger } from 'pino';
 import { ApiEnvKey, getEnvPositiveNumber, requireEnv } from '@api/env';
-import { createAxiosFetch } from '@api/cloudflare/fetch';
-import { createSdkLogger, toSdkLogLevel } from '@api/cloudflare/logger';
+import { createAxiosFetch } from './fetch';
+import { createSdkLogger, toSdkLogLevel } from './logger';
 import { logger as defaultLogger } from '@api/logger';
 
 /** 默认请求超时（毫秒，环境变量 `CLOUDFLARE_TIMEOUT_MS` 未配置或非法时的兜底，与官方 SDK 默认一致）。 */
 const CLOUDFLARE_DEFAULT_TIMEOUT_MS = 60_000;
-
-/** 官方 Cloudflare SDK 实例；项目统一从 `@api/cloudflare` 导入使用。 */
-export const cloudflare = new Cloudflare({
-  apiToken: requireEnv(ApiEnvKey.CloudflareApiToken),
-  fetch: createAxiosFetch({ provider: 'cloudflare' }),
-  logger: createSdkLogger(defaultLogger, 'cloudflare'),
-  logLevel: toSdkLogLevel(defaultLogger.level),
-  timeout: getEnvPositiveNumber(ApiEnvKey.CloudflareTimeoutMs, CLOUDFLARE_DEFAULT_TIMEOUT_MS),
-});
 
 /** 自定义官方 SDK 实例选项；`pinoLogger` 用于项目 fetch / logger 适配，其余透传 SDK 自身选项。 */
 export interface CloudflareClientOptions extends ClientOptions {

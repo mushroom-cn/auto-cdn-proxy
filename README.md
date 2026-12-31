@@ -11,17 +11,17 @@ api/
   http.ts                 # 公共 axios 模块（createApiAxios 与内部日志拦截器），供三个 API 共用
   namesilo/
     interface.ts          # NameSilo 全部入参、出参、枚举、默认值类型声明
-    api.ts                # NamesiloApi 契约与 NamesiloClient（axios）实现
+    api.ts                # NamesiloApi 契约与 createNamesiloClient（axios）工厂
     index.ts              # 统一导出
   64clouds/
     interface.ts          # 64clouds / KiwiVM 全部入参、出参、枚举、默认值类型声明
-    api.ts                # SixtyFourCloudsApi 契约与 SixtyFourCloudsClient（axios）实现
+    api.ts                # SixtyFourCloudsApi 契约与 createSixtyFourCloudsClient（axios）工厂
     index.ts              # 统一导出
   cloudflare/
     fetch.ts              # Cloudflare SDK 专用 Web Fetch 适配器（基于 @api/http）
     logger.ts             # Cloudflare SDK 专用 Logger 适配与日志级别映射
-    api.ts                # 导出官方 cloudflare SDK 实例（Token 从环境变量加载）
-    index.ts              # 统一导出官方 SDK 全部类型与实例
+    api.ts                # createCloudflareClient 工厂（Token 从环境变量加载，无默认实例）
+    index.ts              # 导出官方 SDK 全部类型与 createCloudflareClient 工厂
 src/
   test-api-keys.ts        # 本地密钥有效性验证脚本（JSON 日志，级别跟随 LOG_LEVEL）
 .env.example              # 环境变量模板（入库跟踪，复制为 .env.local 后填入真实密钥）
@@ -124,12 +124,13 @@ await kiwivm.snapshotCreate({ description: 'Automatic_Snapshot' });
 
 ## Cloudflare API
 
-`api/cloudflare` 直接导出官方 `cloudflare` npm 包 SDK 实例，不做二次封装。Token 从 `CLOUDFLARE_API_TOKEN` 加载，Account ID 从 `CLOUDFLARE_ACCOUNT_ID` 加载；项目统一从 `@api/cloudflare` 导入，接口清单与调用方式见 [Cloudflare 官方 api.md](https://github.com/cloudflare/cloudflare-typescript/blob/HEAD/api.md)。SDK 的 `fetch` 由 `@api/cloudflare/fetch` 的 `createAxiosFetch` 提供（基于公共 axios 模块 `@api/http`，复用 debug 日志拦截器），`logger` 由 `@api/cloudflare/logger` 的 `createSdkLogger` 提供（显式传 `provider`、统一脱敏与 info/debug 分级），`logLevel` 由 `toSdkLogLevel` 跟随项目唯一日志级别 `LOG_LEVEL`（不再单独使用 SDK 的 `CLOUDFLARE_LOG`）；`createCloudflareClient({ pinoLogger })` 可注入自定义项目日志器。
+`api/cloudflare` 导出 `createCloudflareClient()` 工厂方法，调用方按需创建官方 `cloudflare` npm 包 SDK 实例（无默认单例），不做二次接口封装。Token 从 `CLOUDFLARE_API_TOKEN` 加载，Account ID 从 `CLOUDFLARE_ACCOUNT_ID` 加载；项目统一从 `@api/cloudflare` 导入，接口清单与调用方式见 [Cloudflare 官方 api.md](https://github.com/cloudflare/cloudflare-typescript/blob/HEAD/api.md)。SDK 的 `fetch` 由 `@api/cloudflare/fetch` 的 `createAxiosFetch` 提供（基于公共 axios 模块 `@api/http`，复用 debug 日志拦截器），`logger` 由 `@api/cloudflare/logger` 的 `createSdkLogger` 提供（显式传 `provider`、统一脱敏与 info/debug 分级），`logLevel` 由 `toSdkLogLevel` 跟随项目唯一日志级别 `LOG_LEVEL`（不再单独使用 SDK 的 `CLOUDFLARE_LOG`）；工厂选项支持 `pinoLogger` 与官方 SDK 的 `ClientOptions`。
 
 ```ts
-import { cloudflare } from '@api/cloudflare';
+import { createCloudflareClient } from '@api/cloudflare';
 import { ApiEnvKey, getEnv } from '@api/env';
 
+const cloudflare = createCloudflareClient();
 const accountId = getEnv(ApiEnvKey.CloudflareAccountId)!;
 // GET /accounts/{account_id}/tokens/verify
 const verification = await cloudflare.accounts.tokens.verify({ account_id: accountId });
@@ -148,7 +149,7 @@ console.log(account.name, account.type);
 - **info（level 30）**：客户端初始化、接口调用完成（含 `operation`、`status`、`durationMs`）、请求/响应异常摘要（含 `durationMs`）等其他日志；
 - 密钥防泄漏：按字段名（`key`、`api_key`、`veid`、`account_id`、`token`、`password`、`auth`、`ssh_keys` 等）与本地环境变量密钥值/Account ID/VEID 双重脱敏，覆盖 URL、GET 参数、POST 表单体、JSON 响应和错误摘要，统一替换为脱敏占位符（默认 `[REDACTED]`，可由 `LOG_REDACTED_PLACEHOLDER` 配置），本地密钥与敏感标识不会打印到日志。
 
-项目全局共享同一个 `logger` 实例（`@api/logger` 导出），默认仅写本地文件；调用 `setConsoleOutput(true)` 可让它同时输出到 stdout，无需重建实例。目录/文件名/级别由 `LOG_DIR`、`LOG_FILE_NAME`、`LOG_LEVEL` 配置；NameSilo / 64clouds 客户端支持构造选项 `logger`，Cloudflare 支持 `createCloudflareClient({ pinoLogger })` 注入自定义 pino 实例。
+项目全局共享同一个 `logger` 实例（`@api/logger` 导出），默认仅写本地文件；调用 `setConsoleOutput(true)` 可让它同时输出到 stdout，无需重建实例。目录/文件名/级别由 `LOG_DIR`、`LOG_FILE_NAME`、`LOG_LEVEL` 配置；NameSilo / 64clouds 客户端支持构造选项 `logger` 注入自定义 pino 实例，`createCloudflareClient({ pinoLogger })` 同样支持注入自定义 pino 实例（默认使用全局 `logger`）。
 
 ## 本地密钥验证脚本
 

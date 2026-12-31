@@ -16,7 +16,7 @@ import {
   NameSiloApiVersion,
   NameSiloOperationPaths,
   NameSiloResponseType,
-} from '@api/namesilo/interface';
+} from './interface';
 import type {
   NameSiloReplyBase,
   NameSiloResponse,
@@ -156,7 +156,7 @@ import type {
   WatchAuctionResponse,
   WhoisInfoParams,
   WhoisInfoResponse,
-} from '@api/namesilo/interface';
+} from './interface';
 
 /** NamesiloClient 构造选项。 */
 export interface NamesiloClientOptions {
@@ -778,7 +778,7 @@ function serializeNameSiloParams(params: URLSearchParams | Record<string, unknow
  * 公共参数（version / type / key）由构造选项统一注入；`key` 缺省时从本地环境变量加载。
  * 支持数组查询参数（如 `domains[]`、`auctionIds[]`）与商标 Claims 的重复参数 `submit_claims`。
  */
-export class NamesiloClient implements NamesiloApi {
+class NamesiloClient implements NamesiloApi {
   private readonly key: string;
   private readonly version: NameSiloApiVersion;
   private readonly type: NameSiloResponseType;
@@ -1140,6 +1140,6 @@ export class NamesiloClient implements NamesiloApi {
 }
 
 /** 创建 NameSilo API 客户端实例的便捷函数。 */
-export function createNamesiloClient(options: NamesiloClientOptions = {}): NamesiloClient {
+export function createNamesiloClient(options: NamesiloClientOptions = {}): NamesiloApi {
   return new NamesiloClient(options);
 }

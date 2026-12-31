@@ -12,7 +12,7 @@ import { ApiEnvKey, getEnv, getEnvPositiveNumber, requireEnv } from '@api/env';
 import { createApiAxios, getApiDurationMs } from '@api/http';
 import type { Logger } from 'pino';
 import { logger as defaultLogger, logInfo } from '@api/logger';
-import { SixtyFourCloudsHttpMethod } from '@api/64clouds/interface';
+import { SixtyFourCloudsHttpMethod } from './interface';
 import type {
   SixtyFourCloudsOperationName,
   SixtyFourCloudsResponseBase,
@@ -106,7 +106,7 @@ import type {
   KiwivmGetNotificationPreferencesResponse,
   KiwivmSetNotificationPreferencesParams,
   KiwivmSetNotificationPreferencesResponse,
-} from '@api/64clouds/interface';
+} from './interface';
 
 /** 默认 API 根地址（含版本前缀 `/v1`）。 */
 const SIXTYFOURCLOUDS_DEFAULT_BASE_URL = 'https://api.64clouds.com/v1';
@@ -309,7 +309,7 @@ function resolveCredential(explicit: string | number | undefined, envKey: ApiEnv
  * 公共参数 `veid` 与 `api_key` 由构造选项或本地环境变量统一注入；
  * 根据 `method` 选择 axios GET `params` 或 POST 表单（`application/x-www-form-urlencoded`）。
  */
-export class SixtyFourCloudsClient implements SixtyFourCloudsApi {
+class SixtyFourCloudsClient implements SixtyFourCloudsApi {
   private readonly key: string;
   private readonly veid: string;
   private readonly method: SixtyFourCloudsHttpMethod;
@@ -611,6 +611,6 @@ export class SixtyFourCloudsClient implements SixtyFourCloudsApi {
 }
 
 /** 创建 64clouds / KiwiVM API 客户端实例的便捷函数；`options` 可省略，此时全部凭证取自本地环境变量。 */
-export function createSixtyFourCloudsClient(options: SixtyFourCloudsClientOptions = {}): SixtyFourCloudsClient {
+export function createSixtyFourCloudsClient(options: SixtyFourCloudsClientOptions = {}): SixtyFourCloudsApi {
   return new SixtyFourCloudsClient(options);
 }
