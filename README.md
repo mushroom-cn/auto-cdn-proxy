@@ -45,6 +45,7 @@ pnpm install
 | `dotenv` | `^18.0.10` | 加载本地 `.env.local` / `.env` 环境变量 |
 | `pino` | `^10.4.0` | JSON 结构化日志 |
 | `pino-roll` | `^4.0.0` | 按日期滚动日志文件（pino transport） |
+| `dayjs` | `^1.11.23` | 按本机时区格式化日志时间戳 |
 | `cloudflare` | `^7.5.0` | Cloudflare 官方 TypeScript API 客户端（由 `api/cloudflare` 统一封装） |
 | `typescript` | `^7.1.2` | 类型检查（devDependency） |
 | `@types/node` | `^26.6.12` | Node 类型声明（devDependency） |
@@ -141,7 +142,7 @@ console.log(account.name, account.type);
 
 ## JSON 日志（pino）
 
-`api/logger.ts` 基于 pino + pino-roll 输出每行一条 JSON 日志到本地目录，按日期自动滚动，文件名形如 `logs/api.2026-12-31.1.log`；`time` 字段为带本机时区偏移的 ISO-8601 字符串（如 `2026-12-31T19:06:22.504+08:00`，通过 pino 官方 `timestamp` 回调实现；内置的 `isoTime` 固定为 UTC）；日志级别由 `LOG_LEVEL` 控制（默认 `debug`），Cloudflare SDK 的 `logLevel` 也跟随该配置：
+`api/logger.ts` 基于 pino + pino-roll 输出每行一条 JSON 日志到本地目录，按日期自动滚动，文件名形如 `logs/api.2026-12-31.1.log`；`time` 字段为带本机时区偏移的 ISO-8601 字符串（如 `2026-12-31T19:06:22.504+08:00`，由 `dayjs` 格式化并通过 pino 官方 `timestamp` 回调输出；内置的 `isoTime` 固定为 UTC）；日志级别由 `LOG_LEVEL` 控制（默认 `debug`），Cloudflare SDK 的 `logLevel` 也跟随该配置：
 
 - **debug（level 20）**：axios 请求与响应详情（method、url、params、data、status、响应体），由 `@api/http` 的 `attachAxiosLogging` 拦截器挂载到 NameSilo、64clouds 客户端以及 Cloudflare SDK 的 `fetch`；
 - **info（level 30）**：客户端初始化、接口调用完成、请求/响应异常摘要等其他日志；

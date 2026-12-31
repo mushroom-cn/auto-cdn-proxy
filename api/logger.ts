@@ -16,6 +16,7 @@
  *      因此本地密钥与敏感标识不会以任何形式打印到日志。
  */
 
+import dayjs from 'dayjs';
 import pino, { type Logger } from 'pino';
 import { resolve } from 'node:path';
 import { Writable } from 'node:stream';
@@ -112,14 +113,7 @@ export function scrub(value: unknown, secrets: readonly string[], seen = new Wea
 
 /** 输出本机时区的 ISO-8601 时间戳片段（pino timestamp 回调需返回原始 JSON 片段，含 `,"time":`）。 */
 function localIsoTime(): string {
-  const date = new Date();
-  const pad = (value: number, width = 2): string => String(value).padStart(width, '0');
-  const offsetMinutes = -date.getTimezoneOffset();
-  const sign = offsetMinutes >= 0 ? '+' : '-';
-  const absOffset = Math.abs(offsetMinutes);
-  const offset = `${sign}${pad(Math.floor(absOffset / 60))}:${pad(absOffset % 60)}`;
-  const iso = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}.${pad(date.getMilliseconds(), 3)}${offset}`;
-  return `,"time":"${iso}"`;
+  return `,"time":"${dayjs().format('YYYY-MM-DDTHH:mm:ss.SSSZ')}"`;
 }
 
 /** 构建 pino 配置（兜底脱敏与时间戳等）。 */
