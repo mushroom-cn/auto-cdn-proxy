@@ -1,0 +1,70 @@
+/**
+ * 本地环境变量加载器（基于 dotenv，密钥统一从本地环境变量读取，禁止硬编码入库）
+ *
+ * 加载顺序：进程已有环境变量 > `.env.local` > `.env`
+ * （dotenv.config 按 `path` 数组顺序解析，配合 `override: false` 保证先出现/已存在的变量生效）。
+ * 在项目根目录 `.env.example` 中列出了全部可用变量名。
+ */
+
+import { config as dotenvConfig, type DotenvConfigOptions } from 'dotenv';
+import { resolve } from 'node:path';
+import process from 'node:process';
+
+/** 各 API 使用的本地环境变量名（使用 const 对象以兼容 Node 原生 TS 类型擦除模式）。 */
+export const ApiEnvKey = {
+  /** NameSilo Domain API Key（https://www.namesilo.com/account/api-manager） */
+  NameSiloApiKey: 'NAMESILO_API_KEY',
+  /** 64clouds / KiwiVM API Key（账单后台 CSV 导出） */
+  SixtyFourCloudsApiKey: 'SIXTYFOURCLOUDS_API_KEY',
+  /** 64clouds VPS 实例 ID（VEID，示例 123456） */
+  SixtyFourCloudsVeid: 'SIXTYFOURCLOUDS_VEID',
+  /** Cloudflare API Token（cloudflare npm 包） */
+  CloudflareApiToken: 'CLOUDFLARE_API_TOKEN',
+} as const;
+
+/** 环境变量名联合类型。 */
+export type ApiEnvKey = (typeof ApiEnvKey)[keyof typeof ApiEnvKey];
+
+/** `loadLocalEnv` 可选配置（透传至 dotenv.config）。 */
+export interface LoadLocalEnvOptions {
+  /** 查找 `.env` / `.env.local` 的起始目录；默认值：`process.cwd()` */
+  cwd?: string;
+  /** 要加载的文件名列表（按优先级从高到低）；默认值：`['.env.local', '.env']` */
+  files?: readonly string[];
+  /** 是否允许本地文件覆盖已存在的 `process.env`；默认值：`false` */
+  override?: boolean;
+  /** 文件编码；默认值：`'utf8'` */
+  encoding?: string;
+}
+
+/**
+ * 使用 dotenv 从本地 `.env.local` / `.env` 加载环境变量到 `process.env`。
+ * 模块加载时自动执行一次；也可在切换工作目录后手动再次调用。
+ */
+export function loadLocalEnv(options: LoadLocalEnvOptions = {}): void {
+  const cwd = options.cwd ?? process.cwd();
+  const files = options.files ?? ['.env.local', '.env'];
+  const configOptions: DotenvConfigOptions = {
+    path: files.map((file) => resolve(cwd, file)),
+    override: options.override ?? false,
+    ...(options.encoding === undefined ? {} : { encoding: options.encoding }),
+  };
+  dotenvConfig(configOptions);
+}
+
+/** 读取环境变量；不存在时返回 `defaultValue`（未提供则返回 `undefined`）。 */
+export function getEnv(name: string, defaultValue?: string): string | undefined {
+  return process.env[name] ?? defaultValue;
+}
+
+/** 读取必填密钥；缺失时抛出带环境变量名与 `.env` 提示的错误。 */
+export function requireEnv(name: string): string {
+  const value = process.env[name];
+  if (value === undefined || value.trim() === '') {
+    throw new Error(`缺少环境变量 ${name}：请在项目根目录 .env.local 或 .env 中配置，或通过进程环境变量注入。`);
+  }
+  return value;
+}
+
+// 模块导入即通过 dotenv 加载本地环境变量，调用方无需显式初始化。
+loadLocalEnv();
