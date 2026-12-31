@@ -14,10 +14,18 @@ import process from 'node:process';
 export const ApiEnvKey = {
   /** NameSilo Domain API Key（https://www.namesilo.com/account/api-manager） */
   NameSiloApiKey: 'NAMESILO_API_KEY',
+  /** NameSilo API 根地址（默认 https://www.namesilo.com） */
+  NameSiloBaseUrl: 'NAMESILO_BASE_URL',
+  /** NameSilo 请求超时（毫秒，默认 30000） */
+  NameSiloTimeoutMs: 'NAMESILO_TIMEOUT_MS',
   /** 64clouds / KiwiVM API Key（账单后台 CSV 导出） */
   SixtyFourCloudsApiKey: 'SIXTYFOURCLOUDS_API_KEY',
   /** 64clouds VPS 实例 ID（VEID，示例 123456） */
   SixtyFourCloudsVeid: 'SIXTYFOURCLOUDS_VEID',
+  /** 64clouds API 根地址（默认 https://api.64clouds.com/v1） */
+  SixtyFourCloudsBaseUrl: 'SIXTYFOURCLOUDS_BASE_URL',
+  /** 64clouds 请求超时（毫秒，默认 30000） */
+  SixtyFourCloudsTimeoutMs: 'SIXTYFOURCLOUDS_TIMEOUT_MS',
   /** Cloudflare API Token（cloudflare npm 包） */
   CloudflareApiToken: 'CLOUDFLARE_API_TOKEN',
   /** Cloudflare Account ID（账户级 API 的 account_id 路径参数） */
@@ -30,6 +38,8 @@ export const ApiEnvKey = {
   CloudflareApiUserServiceKey: 'CLOUDFLARE_API_USER_SERVICE_KEY',
   /** Cloudflare API 基础地址（默认 https://api.cloudflare.com/client/v4） */
   CloudflareBaseUrl: 'CLOUDFLARE_BASE_URL',
+  /** Cloudflare 请求超时（毫秒，缺省时由官方 SDK 兜底 60000） */
+  CloudflareTimeoutMs: 'CLOUDFLARE_TIMEOUT_MS',
   /** Cloudflare SDK 内部日志级别（默认 warn） */
   CloudflareLog: 'CLOUDFLARE_LOG',
   /** Cloudflare 默认请求头（每行 "Header: Value"） */
@@ -69,6 +79,18 @@ export function loadLocalEnv(options: LoadLocalEnvOptions = {}): void {
 /** 读取环境变量；不存在时返回 `defaultValue`（未提供则返回 `undefined`）。 */
 export function getEnv(name: string, defaultValue?: string): string | undefined {
   return process.env[name] ?? defaultValue;
+}
+
+/** 读取正整数型环境变量（如超时毫秒数）；提供兜底值时始终返回 `number`，否则可能返回 `undefined`。 */
+export function getEnvPositiveNumber(name: string, defaultValue: number): number;
+export function getEnvPositiveNumber(name: string, defaultValue?: number): number | undefined;
+export function getEnvPositiveNumber(name: string, defaultValue?: number): number | undefined {
+  const raw = process.env[name];
+  if (raw !== undefined && raw.trim() !== '') {
+    const parsed = Number(raw);
+    if (Number.isFinite(parsed) && parsed > 0) return parsed;
+  }
+  return defaultValue;
 }
 
 /** 读取必填密钥；缺失时抛出带环境变量名与 `.env` 提示的错误。 */

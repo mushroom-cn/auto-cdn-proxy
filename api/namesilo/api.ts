@@ -8,9 +8,10 @@
  */
 
 import axios, { type AxiosInstance } from 'axios';
-import { ApiEnvKey, requireEnv } from '@api/env';
+import { ApiEnvKey, getEnv, getEnvPositiveNumber, requireEnv } from '@api/env';
+import { createApiAxios } from '@api/http';
 import type { Logger } from 'pino';
-import { attachAxiosLogging, logger as defaultLogger, logInfo } from '@api/logger';
+import { logger as defaultLogger, logInfo } from '@api/logger';
 import {
   NameSiloApiVersion,
   NameSiloOperationPaths,
@@ -169,9 +170,18 @@ export interface NamesiloClientOptions {
   version?: NameSiloApiVersion;
   /** [可选] 响应格式（GET 传参 `type`）。类型：`NameSiloResponseType`；枚举：'xml' | 'json'；默认值：`'json'`（官方文档默认 'xml'） */
   type?: NameSiloResponseType;
-  /** [可选] 接口根地址。类型：`string`；默认值：`'https://www.namesilo.com'`（沙箱地址需向 NameSilo 申请） */
+  /**
+   * [可选] 接口根地址。
+   * 类型：`string`；默认值：`getEnv(ApiEnvKey.NameSiloBaseUrl)`（`NAMESILO_BASE_URL`），
+   * 未配置时为 `NAMESILO_DEFAULT_BASE_URL`（`'https://www.namesilo.com'`）
+   */
   baseUrl?: string;
-  /** [可选] 自定义 axios 实例（便于注入 adapter / 拦截器等）。类型：`AxiosInstance`；默认值：`axios.create({ baseURL, paramsSerializer })` */
+  /**
+   * [可选] 请求超时（毫秒）；仅在未传 `axiosInstance` 时用于创建默认 axios 实例。
+   * 类型：`number`；默认值：`getEnvPositiveNumber(ApiEnvKey.NameSiloTimeoutMs, NAMESILO_DEFAULT_TIMEOUT_MS)`（30000）
+   */
+  timeout?: number;
+  /** [可选] 自定义 axios 实例（便于注入 adapter / 拦截器等）。类型：`AxiosInstance`；默认值：`createApiAxios({ baseURL, timeout, paramsSerializer })` */
   axiosInstance?: AxiosInstance;
   /** [可选] 自定义 pino 日志器；类型：`Logger`；默认值：全局 `logger`（仅写文件） */
   logger?: Logger;
@@ -737,8 +747,11 @@ export interface NamesiloApi {
 
 }
 
-/** 默认 NameSilo API 根地址。 */
-export const NAMESILO_DEFAULT_BASE_URL = 'https://www.namesilo.com';
+/** 默认 NameSilo API 根地址（环境变量 `NAMESILO_BASE_URL` 未配置时的兜底）。 */
+const NAMESILO_DEFAULT_BASE_URL = 'https://www.namesilo.com';
+
+/** 默认请求超时（毫秒，环境变量 `NAMESILO_TIMEOUT_MS` 未配置或非法时的兜底）。 */
+const NAMESILO_DEFAULT_TIMEOUT_MS = 30_000;
 
 /** 将业务参数追加到查询串；数组值输出为同名重复参数，跳过 undefined / null。 */
 function appendNameSiloParams(query: URLSearchParams, params: Record<string, unknown>): void {
@@ -779,17 +792,21 @@ export class NamesiloClient implements NamesiloApi {
     this.key = options.key ?? requireEnv(ApiEnvKey.NameSiloApiKey);
     this.version = options.version ?? NameSiloApiVersion.V1;
     this.type = options.type ?? NameSiloResponseType.Json;
-    this.baseUrl = (options.baseUrl ?? NAMESILO_DEFAULT_BASE_URL).replace(/\/+$/, '');
+    this.baseUrl = (options.baseUrl ?? getEnv(ApiEnvKey.NameSiloBaseUrl) ?? NAMESILO_DEFAULT_BASE_URL).replace(/\/+$/, '');
     // 自定义实例且显式指定 baseUrl 时，按请求覆盖实例的 baseURL；否则尊重自定义实例自身配置
     this.requestBaseUrl = options.axiosInstance !== undefined && options.baseUrl !== undefined
       ? this.baseUrl
       : undefined;
-    this.http = options.axiosInstance ?? axios.create({
-      baseURL: this.baseUrl,
-      paramsSerializer: { serialize: serializeNameSiloParams },
+    const timeout = options.timeout ?? getEnvPositiveNumber(ApiEnvKey.NameSiloTimeoutMs, NAMESILO_DEFAULT_TIMEOUT_MS);
+    this.http = options.axiosInstance ?? createApiAxios({
+      provider: 'namesilo',
+      logger: this.log,
+      config: {
+        baseURL: this.baseUrl,
+        timeout,
+        paramsSerializer: { serialize: serializeNameSiloParams },
+      },
     });
-    // 请求与响应详情以 debug 级别记录 JSON 日志；密钥字段自动脱敏
-    attachAxiosLogging(this.http, 'namesilo', this.log);
     logInfo('client.initialized', {
       provider: 'namesilo',
       baseUrl: this.baseUrl,

@@ -12,15 +12,17 @@
  */
 
 import { ApiEnvKey, getEnv, loadLocalEnv } from '@api/env';
-import { createApiLogger, logDebug, logInfo } from '@api/logger';
-import { cloudflare } from '@api/cloudflare';
+import { logger, logInfo, setConsoleOutput } from '@api/logger';
+import { createCloudflareClient } from '@api/cloudflare';
 import { createNamesiloClient, NameSiloResponseCode } from '@api/namesilo';
 import { createSixtyFourCloudsClient } from '@api/64clouds';
 
 // 确保读取本地 .env.local / .env（api/env 导入时已自动执行一次）
 loadLocalEnv();
 
-const log = createApiLogger({ level: 'debug', console: true });
+// 复用项目全局 logger，仅开启 stdout 输出；日志级别跟随 LOG_LEVEL（默认 debug）
+setConsoleOutput(true);
+const log = logger;
 
 interface ValidationResult {
   provider: string;
@@ -38,7 +40,7 @@ async function testNameSilo(): Promise<ValidationResult> {
   const provider = 'namesilo';
   reportKeyPresence(ApiEnvKey.NameSiloApiKey);
   try {
-    const client = createNamesiloClient({ logger: log });
+    const client = createNamesiloClient();
     const result = await client.getAccountBalance({});
     const ok = result.reply.code === NameSiloResponseCode.Success;
     log.info(
@@ -58,7 +60,7 @@ async function testSixtyFourClouds(): Promise<ValidationResult> {
   reportKeyPresence(ApiEnvKey.SixtyFourCloudsApiKey);
   reportKeyPresence(ApiEnvKey.SixtyFourCloudsVeid);
   try {
-    const client = createSixtyFourCloudsClient({ logger: log });
+    const client = createSixtyFourCloudsClient();
     const info = await client.getServiceInfo({});
     const ok = info.error === 0;
     log.info(
@@ -88,24 +90,14 @@ async function testCloudflare(): Promise<ValidationResult | undefined> {
     return { provider, valid: false, detail: `缺少 ${ApiEnvKey.CloudflareAccountId}` };
   }
   try {
-    logDebug('cloudflare.request', {
-      provider,
-      event: 'cloudflare.request',
-      request: { method: 'GET', url: `/accounts/${accountId}/tokens/verify` },
-    }, log);
-    const verification = await cloudflare.accounts.tokens.verify({ account_id: accountId });
-    logDebug('cloudflare.response', { provider, event: 'cloudflare.response', response: verification }, log);
+    // SDK 的 fetch 使用项目 axios 实例，request / response 详情由拦截器以 debug 级别记录
+    const client = createCloudflareClient();
+    const verification = await client.accounts.tokens.verify({ account_id: accountId });
     const ok = verification.status === 'active';
     logInfo('cloudflare.key.check', { provider, status: verification.status, id: verification.id }, log);
     if (!ok) return { provider, valid: false, detail: `status=${verification.status}` };
     try {
-      logDebug('cloudflare.request', {
-        provider,
-        event: 'cloudflare.request',
-        request: { method: 'GET', url: `/accounts/${accountId}` },
-      }, log);
-      const account = await cloudflare.accounts.get({ account_id: accountId });
-      logDebug('cloudflare.response', { provider, event: 'cloudflare.response', response: account }, log);
+      const account = await client.accounts.get({ account_id: accountId });
       logInfo('cloudflare.account.check', { provider, accountName: account.name, type: account.type }, log);
       return { provider, valid: true, detail: `有效（account=${account.name}，type=${account.type}）` };
     } catch (error) {
@@ -121,7 +113,7 @@ async function testCloudflare(): Promise<ValidationResult | undefined> {
 }
 
 async function main(): Promise<void> {
-  log.info({ logLevel: 'debug' }, 'key.validation.start');
+  log.info({ logLevel: log.level }, 'key.validation.start');
   const results: ValidationResult[] = [];
   for (const run of [testNameSilo, testSixtyFourClouds, testCloudflare]) {
     const result = await run();

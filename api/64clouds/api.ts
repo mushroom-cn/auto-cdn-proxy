@@ -7,10 +7,11 @@
  * 密钥与 VEID 默认从本地环境变量加载（`@api/env`），显式传入构造选项时优先。
  */
 
-import axios, { type AxiosInstance } from 'axios';
-import { ApiEnvKey, getEnv, requireEnv } from '@api/env';
+import type { AxiosInstance } from 'axios';
+import { ApiEnvKey, getEnv, getEnvPositiveNumber, requireEnv } from '@api/env';
+import { createApiAxios } from '@api/http';
 import type { Logger } from 'pino';
-import { attachAxiosLogging, logger as defaultLogger, logInfo } from '@api/logger';
+import { logger as defaultLogger, logInfo } from '@api/logger';
 import { SixtyFourCloudsHttpMethod } from '@api/64clouds/interface';
 import type {
   SixtyFourCloudsOperationName,
@@ -108,10 +109,10 @@ import type {
 } from '@api/64clouds/interface';
 
 /** 默认 API 根地址（含版本前缀 `/v1`）。 */
-export const SIXTYFOURCLOUDS_DEFAULT_BASE_URL = 'https://api.64clouds.com/v1';
+const SIXTYFOURCLOUDS_DEFAULT_BASE_URL = 'https://api.64clouds.com/v1';
 
 /** 默认请求超时（毫秒）。 */
-export const SIXTYFOURCLOUDS_DEFAULT_TIMEOUT_MS = 30_000;
+const SIXTYFOURCLOUDS_DEFAULT_TIMEOUT_MS = 30_000;
 
 /**
  * `SixtyFourCloudsClient` 构造选项。
@@ -136,12 +137,13 @@ export interface SixtyFourCloudsClientOptions {
   method?: SixtyFourCloudsHttpMethod;
   /**
    * [可选] API 根地址（含版本前缀）。
-   * 类型：`string`；枚举：无；默认值：`SIXTYFOURCLOUDS_DEFAULT_BASE_URL`，可由 `SIXTYFOURCLOUDS_BASE_URL` 覆盖
+   * 类型：`string`；枚举：无；默认值：`getEnv(ApiEnvKey.SixtyFourCloudsBaseUrl)`（`SIXTYFOURCLOUDS_BASE_URL`），
+   * 未配置时为 `SIXTYFOURCLOUDS_DEFAULT_BASE_URL`
    */
   baseUrl?: string;
   /**
    * [可选] 请求超时（毫秒）；仅在未传 `axiosInstance` 时用于创建默认 axios 实例。
-   * 类型：`number`；枚举：无；默认值：`SIXTYFOURCLOUDS_DEFAULT_TIMEOUT_MS`（30000），可由 `SIXTYFOURCLOUDS_TIMEOUT_MS` 覆盖
+   * 类型：`number`；枚举：无；默认值：`getEnvPositiveNumber(ApiEnvKey.SixtyFourCloudsTimeoutMs, SIXTYFOURCLOUDS_DEFAULT_TIMEOUT_MS)`（30000）
    */
   timeout?: number;
   /**
@@ -324,19 +326,17 @@ export class SixtyFourCloudsClient implements SixtyFourCloudsApi {
     this.method = options.method
       ?? (envMethod === SixtyFourCloudsHttpMethod.Post ? SixtyFourCloudsHttpMethod.Post : SixtyFourCloudsHttpMethod.Get);
 
-    this.baseUrl = (options.baseUrl ?? getEnv('SIXTYFOURCLOUDS_BASE_URL') ?? SIXTYFOURCLOUDS_DEFAULT_BASE_URL)
+    this.baseUrl = (options.baseUrl ?? getEnv(ApiEnvKey.SixtyFourCloudsBaseUrl) ?? SIXTYFOURCLOUDS_DEFAULT_BASE_URL)
       .replace(/\/+$/, '');
 
-    const envTimeout = getEnv('SIXTYFOURCLOUDS_TIMEOUT_MS');
-    const parsedTimeout = envTimeout !== undefined && envTimeout.trim() !== '' ? Number(envTimeout) : undefined;
     const timeout = options.timeout
-      ?? (parsedTimeout !== undefined && Number.isFinite(parsedTimeout) && parsedTimeout > 0
-        ? parsedTimeout
-        : SIXTYFOURCLOUDS_DEFAULT_TIMEOUT_MS);
+      ?? getEnvPositiveNumber(ApiEnvKey.SixtyFourCloudsTimeoutMs, SIXTYFOURCLOUDS_DEFAULT_TIMEOUT_MS);
 
-    this.http = options.axiosInstance ?? axios.create({ timeout });
-    // 请求与响应详情以 debug 级别记录 JSON 日志；密钥字段自动脱敏
-    attachAxiosLogging(this.http, '64clouds', this.log);
+    this.http = options.axiosInstance ?? createApiAxios({
+      provider: '64clouds',
+      logger: this.log,
+      config: { timeout },
+    });
     logInfo('client.initialized', {
       provider: '64clouds',
       baseUrl: this.baseUrl,
