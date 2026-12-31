@@ -96,7 +96,7 @@ function attachAxiosLogging(http: AxiosInstance, provider: string, log: Logger =
   const getDurationMs = (config: unknown): number | undefined => {
     if (config === null || typeof config !== 'object') return undefined;
     const startedAt = startTimes.get(config);
-    return startedAt === undefined ? undefined : Math.round((performance.now() - startedAt) * 100) / 100;
+    return startedAt === undefined ? undefined : Math.round(performance.now() - startedAt);
   };
 
   http.interceptors.request.use(

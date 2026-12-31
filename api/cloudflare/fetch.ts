@@ -50,10 +50,13 @@ export function createAxiosFetch(
     for (const [name, value] of Object.entries(response.headers)) {
       if (typeof value === 'string') responseHeaders.set(name, value);
     }
-    return new Response(response.data ?? '', {
+    const result = new Response(response.data ?? '', {
       status: response.status,
       statusText: response.statusText,
       headers: responseHeaders,
     });
+    // Web Response 构造函数不会填充 url，显式补上，避免 Cloudflare SDK 的 response 日志中 url 为空
+    Object.defineProperty(result, 'url', { value: response.config?.url ?? url, configurable: true });
+    return result;
   };
 }
