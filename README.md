@@ -49,6 +49,7 @@ pnpm install
 | `dayjs` | `^1.11.23` | 按本机时区格式化日志时间戳 |
 | `cloudflare` | `^7.5.0` | Cloudflare 官方 TypeScript API 客户端（由 `api/cloudflare` 统一封装） |
 | `@clack/prompts` | `^1.9.1` | 交互式 CLI 提示与 spinner |
+| `commander` | `^15.1.0` | CLI 命令与参数解析（`Command`） |
 | `tsdown` | `^0.23.13` | 基于 Rolldown 的 CLI 打包（devDependency） |
 | `typescript` | `^7.1.2` | 类型检查（devDependency） |
 | `@types/node` | `^26.6.12` | Node 类型声明（devDependency） |
@@ -170,15 +171,17 @@ pnpm run test:keys
 
 ## 交互式 CLI 与打包
 
-`src/cli.ts` 基于 `@clack/prompts` 提供交互式只读检查菜单（NameSilo 余额、64clouds 服务信息、Cloudflare Token 验证、全部三方），支持取消与 spinner 进度；密钥仅从本地环境变量读取，详细请求日志仍写入 `logs/`，CLI 界面不输出密钥。
+`src/cli.ts` 使用 `commander`（`Command`）做命令与参数解析，并用 `@clack/prompts` 提供选择菜单、确认与 spinner 进度：
 
 ```bash
-pnpm run cli    # 直接用 tsx 运行源码
-pnpm run build  # 使用 tsdown 打包为 dist/acp.mjs（已配置 bin: acp）
-node dist/acp.mjs
+acp                         # 交互式菜单（NameSilo 余额 / 64clouds 服务信息 / Cloudflare Token / 全部三方）
+acp check                   # 非交互入口，默认检查全部三方
+acp check namesilo          # 仅检查指定 provider（namesilo | 64clouds | cloudflare | all）
+acp check all --yes         # 跳过交互确认
+acp --help / --version      # 帮助与版本
 ```
 
-安装后也可直接运行 `acp`。`tsdown.config.ts` 配置 ESM + Node 22 目标、自动读取 `tsconfig.json` 的 `@api/*` 别名，`dist/` 已由 `.gitignore` 忽略。
+开发运行：`pnpm run cli`；打包：`pnpm run build` 生成 `dist/acp.mjs`（`bin: acp`）。密钥仅从本地环境变量读取，详细请求日志仍写入 `logs/`，CLI 界面不输出密钥；`tsdown.config.ts` 配置 ESM + Node 22 目标、自动读取 `tsconfig.json` 的 `@api/*` 别名，`dist/` 已由 `.gitignore` 忽略。
 
 ## 类型检查
 

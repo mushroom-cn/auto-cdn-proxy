@@ -67,6 +67,8 @@ export interface LoadLocalEnvOptions {
   override?: boolean;
   /** 文件编码；默认值：`'utf8'` */
   encoding?: string;
+  /** 是否静默 dotenv 的注入提示；默认值：`true`（避免干扰 CLI 交互输出） */
+  quiet?: boolean;
 }
 
 /**
@@ -79,6 +81,7 @@ export function loadLocalEnv(options: LoadLocalEnvOptions = {}): void {
   const configOptions: DotenvConfigOptions = {
     path: files.map((file) => resolve(cwd, file)),
     override: options.override ?? false,
+    quiet: options.quiet ?? true,
     ...(options.encoding === undefined ? {} : { encoding: options.encoding }),
   };
   dotenvConfig(configOptions);
