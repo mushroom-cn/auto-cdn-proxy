@@ -9,23 +9,31 @@ api/
   env.ts                  # dotenv 环境变量加载器（ApiEnvKey / loadLocalEnv / getEnv / getEnvPositiveNumber / requireEnv）
   logger.ts               # pino JSON 日志与脱敏原语（按日期滚动、密钥脱敏）
   http.ts                 # 公共 axios 模块（createApiAxios 与内部日志拦截器），供三个 API 共用
+  catalog.ts              # 接口目录类型与全量数据（ServiceOperation / serviceCatalog）
+  catalog.json            # 由脚本生成的全部接口描述、入参描述与出参描述
   namesilo/
     interface.ts          # NameSilo 全部入参、出参、枚举、默认值类型声明
     api.ts                # NamesiloApi 契约与 createNamesiloClient（axios）工厂
+    service.ts            # getServiceName() / getServiceOperations()
     index.ts              # 统一导出
   64clouds/
     interface.ts          # 64clouds / KiwiVM 全部入参、出参、枚举、默认值类型声明
     api.ts                # SixtyFourCloudsApi 契约与 createSixtyFourCloudsClient（axios）工厂
+    service.ts            # getServiceName() / getServiceOperations()
     index.ts              # 统一导出
   cloudflare/
     fetch.ts              # Cloudflare SDK 专用 Web Fetch 适配器（基于 @api/http）
     logger.ts             # Cloudflare SDK 专用 Logger 适配与日志级别映射
     api.ts                # createCloudflareClient 工厂（Token 从环境变量加载，无默认实例）
+    service.ts            # getServiceName() / getServiceOperations()
     index.ts              # 导出官方 SDK 全部类型与 createCloudflareClient 工厂
 src/
-  cli.ts                  # 基于 @clack/prompts 的交互式 CLI 入口
+  cli.ts                  # 基于 commander + @clack/prompts 的交互式 CLI 入口
   test-api-keys.ts        # 本地密钥有效性验证脚本（JSON 日志，级别跟随 LOG_LEVEL）
-tsdown.config.ts          # tsdown 打包配置（输出 dist/cli.mjs）
+scripts/
+  generate-catalog.mjs    # 从接口 JSDoc 与 Cloudflare SDK 声明生成 api/catalog.json
+  translate-catalog.mjs   # Cloudflare 官方 SDK 英文 JSDoc 的中文词典批量翻译器
+tsdown.config.ts          # tsdown 打包配置（输出 dist/acp.mjs）
 .env.example              # 环境变量模板（入库跟踪，复制为 .env.local 后填入真实密钥）
 tsconfig.json             # TS 严格模式配置（esnext + bundler 模块解析）
 ```
@@ -171,12 +179,39 @@ pnpm run test:keys
 
 ## 交互式 CLI 与打包
 
-`src/cli.ts` 使用 `commander`（`Command`）做命令与参数解析，并用 `@clack/prompts` 提供选择菜单、确认与 spinner 进度：
+`src/cli.ts` 使用 `commander`（`Command`）做命令与参数解析，并用 `@clack/prompts` 提供选择菜单、可搜索列表（`autocomplete`）、确认与 spinner 进度。交互流程：
+
+1. 先列出 service（名称来自各 API 模块独立的 `getServiceName()` 方法）；
+2. 列出该 service 下的**全部接口**，仅以接口描述作为列表文案（不展示入参/出参说明），支持输入关键字实时搜索；
+3. 搜索范围覆盖**接口描述、入参描述、出参描述**（含字段名与注释），多关键字空格分隔按 AND 匹配，命中的关键字在描述中高亮显示；
+4. 选中后仅展示接口说明，随后进入参数表单：列出该接口的**全部必选与可选参数**（标注 `[必填]` / `[可选]`、类型、当前值），聚焦项展示参数说明与文档默认值；使用 `↑/↓` 导航到对应入参并直接输入编辑，`←/→` 移动光标，`Enter` 提交（缺失必填项时定位到第一个未填项并提示），`Esc` 返回上一层；
+5. 确认后执行（Cloudflare 账户级接口默认预填 `CLOUDFLARE_ACCOUNT_ID`）；任意步骤按 `Esc` 返回上一层，执行完成后回到当前 service 的接口列表（不回退到 service 列表），只有 `Ctrl/Cmd + C` 才会退出。
+
+| service | 方法来源 | 接口数量 | 描述来源 |
+| --- | --- | --- | --- |
+| `namesilo` | `@api/namesilo` | 68 | `NamesiloApi` / `interface.ts` 的 JSDoc |
+| `cloudflare` | `@api/cloudflare` | 2881 | 官方 SDK `resources/**/*.d.ts` 的方法与 Params/Response JSDoc（经中文词典批量翻译，未命中的专业表述保留英文原文） |
+| `64clouds` | `@api/64clouds` | 45 | `SixtyFourCloudsApi` / `interface.ts` 的 JSDoc |
+
+每个 API 模块都提供独立方法，外部可直接获取名称与接口目录，无需硬编码：
+
+```ts
+import { getServiceName as getNamesiloServiceName, getServiceOperations as getNamesiloOperations } from '@api/namesilo';
+import { getServiceName as getCloudflareServiceName, getServiceOperations as getCloudflareOperations } from '@api/cloudflare';
+import { getServiceName as getSixtyFourCloudsServiceName, getServiceOperations as getSixtyFourCloudsOperations } from '@api/64clouds';
+
+console.log(getNamesiloServiceName(), getCloudflareServiceName(), getSixtyFourCloudsServiceName());
+// NameSilo Cloudflare 64clouds
+console.log(getNamesiloOperations().length, getCloudflareOperations().length, getSixtyFourCloudsOperations().length);
+// 68 2881 45
+```
+
+`api/catalog.json` 由 `pnpm run generate:catalog` 从上述 JSDoc 生成，包含每个接口的完整描述及结构化 `params`（名称、必填/可选、类型、说明、默认值），供参数表单逐项渲染；其中 Cloudflare 英文 JSDoc 经 `scripts/translate-catalog.mjs` 的整句短语词典、句式规则与术语表批量转为中文（保护 URL 与字段名，未命中短语保留英文）；升级 `cloudflare` 依赖或修改接口声明后重新执行即可同步目录。
 
 ```bash
-acp                         # 交互式菜单（NameSilo 余额 / 64clouds 服务信息 / Cloudflare Token / 全部三方）
-acp check                   # 非交互入口，默认检查全部三方
-acp check namesilo          # 仅检查指定 provider（namesilo | 64clouds | cloudflare | all）
+acp                         # 交互式：先选 service，再搜索并选择全部接口
+acp check                   # 非交互入口，依次执行各 service 的默认只读检查
+acp check namesilo          # 仅检查指定 service（namesilo | cloudflare | 64clouds | all）
 acp check all --yes         # 跳过交互确认
 acp --help / --version      # 帮助与版本
 ```
